@@ -1,0 +1,7 @@
+# Downloads and large files stay out of git
+data/raw/
+spike/node_modules/
+spike/models/
+.venv/
+__pycache__/
+.DS_Store

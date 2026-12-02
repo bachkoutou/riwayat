@@ -9,9 +9,9 @@ be checked before use (CLAUDE.md), and the reciters have the last word on any te
 
 | Source | What | Licence | Notes |
 |---|---|---|---|
-| King Fahd Complex (KFGQPC), via `github.com/thetruetruth/quran-data-kfgqpc` | Full Unicode Uthmani text for **Warsh** and **Qaloon** (also Shouba, Doori, Soosi, Bazzi, Qumbul), as CSV/JSON/SQL/XML, with each narration's font (Warsh v10) | KFGQPC terms (unknown): check https://qurancomplex.gov.sa/en/techquran/dev/ | The most promising text source: the Madinah mushaf's text for each riwayah. Prefer the official files over the mirror. |
+| King Fahd Complex (KFGQPC), via `github.com/thetruetruth/quran-data-kfgqpc` | Full Unicode Uthmani text for **Warsh** and **Qaloon** (also Shouba, Doori, Soosi, Bazzi, Qumbul), as CSV/JSON/SQL/XML, with each narration's font (Warsh v10) | **None found (2026-12-02)**: KFGQPC's dev pages return 404; the mirror is third-party with no licence. Local use only until written permission | The most promising text source: the Madinah mushaf's text for each riwayah. Prefer the official files over the mirror. |
 | KFGQPC fonts site | Warsh font (https://fonts.qurancomplex.gov.sa/wp02/en/?p=1239), a Qaloon font announced | KFGQPC terms | Needed to display the text. |
-| QUL (qul.tarteel.ai/resources/quran-script) | **Warsh script, ayah by ayah and word by word** (`qpc-warsh`), JSON / SQLite | QUL terms (unknown) | Word by word = word ids, useful to line up with audio. No Qaloon script seen. |
+| QUL (qul.tarteel.ai/resources/quran-script) | **Warsh script, ayah by ayah and word by word** (`qpc-warsh`), JSON / SQLite | **None (2026-12-02)**: its licence tab says "We don't have copyright information for this resource" | Word by word = word ids, useful to line up with audio. No Qaloon script seen. |
 | QUL mushaf layouts | No Warsh/Qalun page layout seen (the list may load by script: recheck) | | The mushaf pages (page/line layout) are still an open question. |
 | Tanzil, Quran.com | Hafs only | | Not usable for the text. |
 
@@ -52,3 +52,12 @@ be checked before use (CLAUDE.md), and the reciters have the last word on any te
 - **Licences are now the main open question**: most audio has none stated. Ask the publishers, or keep the public
   model trained only on clearly licensed or consented audio.
 - **Still open:** Warsh/Qalun mushaf page layouts; how KFGQPC marks tasheel/imala in its text.
+
+## Models and code we build on (checked 2026-12-02)
+
+| Source | What | Licence | Notes |
+|---|---|---|---|
+| Tilawa (github.com/yazinsai/tilawa) | Engine (`@tilawa/core`), v2 models, training and export scripts (`modal/v2_student_*.py`) | Code MIT; v2 weights CC BY 4.0 (plus their training data's credits, NOTICE.md) | Only int8 ONNX weights are published for v2 (release `models-v2`); no fp32 or PyTorch checkpoint. See `docs/reports/2026-12-02-step0-spike.md` §1 |
+| quran-transcript (github.com/obadx/quran-transcript) | Hafs phonemizer behind `ref-v3` | MIT | `rewaya: hafs` only |
+| k2-fsa icefall | Zipformer2 architecture and recipe | Apache-2.0 | |
+| EveryAyah Warsh al-Fatiha (3 reciters) | Spike test audio (step 0 only, not training) | unknown | Local use only |
