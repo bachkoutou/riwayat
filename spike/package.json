@@ -1,0 +1,10 @@
+{
+  "name": "riwayat-spike",
+  "private": true,
+  "type": "module",
+  "description": "Step 0 spike: run Tilawa v2 on Warsh recitations (local only)",
+  "dependencies": {
+    "@tilawa/core": "2.0.1",
+    "onnxruntime-node": "1.23.2"
+  }
+}
