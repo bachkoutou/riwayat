@@ -65,12 +65,19 @@ consent.
 - Accounts: GitHub and Cloudflare exist. To create: a GPU rental account (RunPod, Lambda or Vast.ai; pay as you go;
   a $100–200 prepaid credit suggested; the user enters the card). Hugging Face later, optional.
 
+## Sources: see `docs/sources.md`
+
+A survey of text, audio, datasets and models was done before the handoff: KFGQPC publishes the Warsh and Qaloon
+text; QUL has Warsh word by word; EveryAyah has Warsh verse by verse (3 reciters); MP3Quran has 13 Warsh and 11 Qalun
+reciters; Hugging Face already has Warsh and Qalun datasets (one with 12k Warsh clips) and Qalun Whisper models.
+Most licences are unknown: checking them is now the main open question.
+
 ## Open questions
 
 - Are Tilawa's exact training scripts public? If not, rebuild the fine-tuning from k2-fsa icefall (Apache-2.0), which
   Tilawa's models follow.
-- Where to get the Warsh and Qalun text (with Madani numbering) and mushaf page layouts, under which licence.
-- Which public Warsh recitations, under which licence, and how many hours.
+- The licences of the text (KFGQPC terms) and of each audio source and dataset (`docs/sources.md`).
+- Warsh/Qalun mushaf page layouts: none found yet.
 - Who the result is for in the end (the user; or a public app for Warsh/Qalun reciters): it decides how polished the
   correction app must be and whether the model is published.
 
