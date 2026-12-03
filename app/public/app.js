@@ -484,7 +484,7 @@ const KIND = { correct: "قراءة صحيحة", riwayah: "مع كلمات مغ�
 // «من الٓمٓ ﴿١﴾ إلى أُولَٰٓئِكَ عَلَيٰ هُدٗي ﴿٥﴾»: where a passage starts and ends, by the first words of its first and last ayah.
 // Settings, kept on this phone: the mushaf font (the usual eastern letters, or the King Fahd Complex's font of the
 // riwayah, with the Maghribi fa and qaf) and the size of the Quran text.
-const FONTS = { modern: "خط مشرقي واضح (الفاء والقاف المعتادتان)", kfgqpc: "خط مصحف مجمع الملك فهد للرواية (فاء وقاف مغربيتان)" };
+const FONTS = { modern: "خط مشرقي واضح (الفاء والقاف المعتادتان، خط «شهرزاد»)", kfgqpc: "خط مصحف مجمع الملك فهد للرواية (فاء وقاف مغربيتان)" };
 const SIZES = { s: "صغير", m: "متوسط", l: "كبير", xl: "كبير جدًا" };
 function applySettings() {
   document.body.dataset.font = localStorage.getItem("riwayat-font") || "modern";

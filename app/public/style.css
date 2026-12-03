@@ -1,17 +1,20 @@
-/* The project page's look (site/index.html): paper, green, IBM Plex Sans Arabic for the interface. Quran words keep
-   the system's Arabic font: Amiri Quran lacks marks the Warsh text and the green line use (ٴ ٞ ے). */
+/* The project page's look (site/index.html): paper, green, IBM Plex Sans Arabic for the interface; Quran words in
+   Scheherazade New (Amiri Quran lacks marks the Warsh text and the green line use: ٴ ٞ ے). */
 /* The mushaf text in the King Fahd Complex's font for its riwayah (docs/sources.md): copied by tools/app_content.py
-   next to the content, behind the login. The green line and Hafs forms keep --quran: the KFGQPC Warsh and Qalun fonts
-   lack ٴ and ں (green line) and ٱ, ۚ (Hafs). */
+   next to the content, behind the login, when chosen in Settings. The green line and Hafs forms keep --quran: the
+   KFGQPC Warsh and Qalun fonts lack ٴ and ں (green line) and ٱ, ۚ (Hafs). */
 @font-face { font-family: "KFGQPC Warsh"; font-display: swap; src: url(/content/warsh/quran.woff2) format("woff2"); }
 @font-face { font-family: "KFGQPC Qaloon"; font-display: swap; src: url(/content/qaloon/quran.woff2) format("woff2"); }
+/* The eastern mushaf font, the same on every phone: Scheherazade New (SIL, OFL), which draws every Quran character the
+   app shows, the green line's included (checked 2026-12-03). */
+@font-face { font-family: "Scheherazade New"; font-display: swap; src: url(/fonts/scheherazade-new-regular.woff2) format("woff2"); }
 @font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-sans-arabic-400.ttf) format("truetype"); }
 @font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(/fonts/ibm-plex-sans-arabic-700.ttf) format("truetype"); }
 :root { --ink: #1f2a24; --muted: #6b6150; --line: #e6dcc4; --bg: #f7f1e3; --card: #fffdf7; --green: #0b5d3b;
         --deep: #07402a; --soft: #e3eee6;
         --ok: #d8f0df; --okb: #2f8a57; --bad: #fbe1dc; --badb: #b8442e; --also: #e8ecf8; --alsob: #4a6fd1;
         --sans: "Plex Arabic", system-ui, sans-serif;
-        --quran: system-ui, "Geeza Pro", "Noto Naskh Arabic", sans-serif; }
+        --quran: "Scheherazade New", system-ui, "Geeza Pro", "Noto Naskh Arabic", sans-serif; }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
 body { margin: 0; font-family: var(--sans); color: var(--ink); line-height: 1.75; -webkit-font-smoothing: antialiased;
