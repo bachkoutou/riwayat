@@ -18,6 +18,19 @@ MADD_CLASSES = {"0": "none", "1": "tabii", "2": "munfasil", "3": "muttasil", "4"
                 "6": "leen", "7": "muttasil_waqf", "8": "badal"}
 
 
+def _no_badal(p: str, k: int, end: int) -> bool:
+    """Warsh's exceptions to the badal (draft, for the reciters): the long vowel at k, after a hamza, is a natural
+    madd (2 counts) when the hamza follows a consonant with sukun in the word («اَ۬لْقُرْءَانَ», «مَسْـُٔولًا»; not a
+    leen letter: «سَوْءَٰتِهِمَا» keeps its badal), in
+    «إِسْرَٰٓءِيلَ», and on the alif of a tanwin stopped on («شَيْـًٔا» at the end of an ayah)."""
+    before = p[k - 2] if k >= 2 else "|"
+    if before not in VOWELS and before not in "|وي" and before not in HAMZA_SOUNDS:  # «سَوْءَٰت»: a leen letter
+        return True
+    if p[max(0, k - 4):k + 1] == "سرAءI":
+        return True
+    return k == end - 1 and p[k] == "A"
+
+
 def madd_row(p: str, opening: set[int], badal: bool, gem: str = "", lazim: set[int] = frozenset()) -> list[int]:
     """The madd class of each sound of `p` (the ayah's sounds). `opening`: positions inside a word of opening letters;
     `lazim`: there, the long vowels of three-letter names («لام»). `badal`: give Warsh's madd al-badal its own class.
@@ -49,11 +62,14 @@ def madd_row(p: str, opening: set[int], badal: bool, gem: str = "", lazim: set[i
                 row[k] = 5
             else:
                 row[k] = 1
-            if badal and row[k] == 1 and k > 0 and p[k - 1] in HAMZA_SOUNDS:
+            if badal and row[k] == 1 and k > 0 and p[k - 1] in HAMZA_SOUNDS and not _no_badal(p, k, end):
                 row[k] = BADAL
         elif ch in "وي" and k > 0 and p[k - 1] == "a" and (to_stop or k == end - 1 or k in opening) \
                 and after[:1] not in VOWELS:
             row[k] = 6  # leen, at the stop («خَوْفٍۭ», «أَوْ») or in opening letters («عين»)
+        elif (badal and ch in "وي" and k > 0 and p[k - 1] == "a" and after[:1] in HAMZA_SOUNDS
+              and p[max(0, k - 2):k + 4] not in ("مaوءiل", "مaوءUد")):
+            row[k] = 6  # Warsh: leen before a hamza in the word («شَيْءٍ»: 4 or 6), except «مَوْئِلًا», «الْمَوْءُۥدَةُ»
     return row
 
 

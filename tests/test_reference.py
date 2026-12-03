@@ -50,6 +50,31 @@ class Warsh(unittest.TestCase):
         self.assertEqual(e["p"], "كaمA|ءAمaنa|نAس")
         self.assertEqual(e["aux"]["madd"][:7], "0002008")
 
+    # Warsh's exceptions to the badal and to the leen before a hamza (drafts, rules/warsh.toml madd-lengths).
+    def classes(self, p):
+        from phonemizer.reference import madd_row
+        return madd_row(p, set(), badal=True, gem="0" * len(p))
+
+    def test_no_badal_after_a_hamza_that_follows_a_sukun(self):  # «اَ۬لْقُرْءَانَ», «مَسْـُٔولًا»: 2 counts only
+        self.assertEqual(self.classes("لقuرءAنa")[5], 1)
+        self.assertEqual(self.classes("مaسءUلA|")[4], 1)
+        self.assertEqual(self.classes("كaمA|ءAمaنa")[6], 8)  # «ءَامَنَ»: still a badal
+        self.assertEqual(self.classes("سaوءAتiهiمA")[4], 8)  # «سَوْءَٰتِهِمَا»: after a leen letter, still a badal
+
+    def test_no_badal_in_israil(self):  # «إِسْرَٰٓءِيلَ»: the madd before the hamza stays muttasil
+        row = self.classes("بaنIءiسرAءIلa")
+        self.assertEqual((row[8], row[10]), (3, 1))
+
+    def test_no_badal_on_the_alif_of_a_tanwin_stopped_on(self):  # «شَيْـًٔا» at the end of an ayah
+        self.assertEqual(self.classes("شaيءA")[4], 1)
+
+    def test_leen_before_a_hamza_except_two_words(self):  # «شَيْءٍ»: 4 or 6; «مَوْئِلًا», «الْمَوْءُۥدَةُ»: none
+        self.assertEqual(self.classes("شaيءiن|ءiں")[2], 6)
+        self.assertEqual(self.classes("مaوءiلA")[2], 0)
+        self.assertEqual(self.classes("لمaوءUدaتu")[3], 0)
+        from phonemizer.reference import madd_row
+        self.assertEqual(madd_row("شaيءiن|ءiں", set(), badal=False, gem="0" * 10)[2], 0)  # Hafs, Qalun: not lengthened
+
     def test_naql_word_said_alone_gets_its_hamza(self):
         e = ayah_entry(23, 1, ["قَدَ", "اَفْلَحَ", "اَ۬لْمُومِنُونَ"], mushaf="warsh")
         self.assertEqual(e["iso"][1], ["ءaفلaح"])
