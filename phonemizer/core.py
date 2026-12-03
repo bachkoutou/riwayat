@@ -463,6 +463,7 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                     _note(notes, "ikhfa")
                     out.append("ں")
                 elif nl in IDGHAM_GHUNNA | IDGHAM_PLAIN:
+                    _note(notes, "idgham")
                     gem.append(-1)  # idgham: nothing said; the next letter is doubled
             else:
                 out.append("ن")
@@ -623,4 +624,11 @@ def ayah_detail(words: list[str], *, mushaf: str) -> list[dict]:
             s = stopped
         out.append({"word": words[i], "sounds": s, "rules": notes, "gem": [g for g in gem if 0 <= g < len(s)], "lazim": [],
                     "merges_next": -1 in gem, "wasl": wasl, "waqf": stopped, "opening": False})
+    # Idgham across words (2:18 «وَبَرْقٞ يَجْعَلُونَ»): the next word's first letter is doubled, even where the text
+    # writes no shadda; shown on that word too (the reference adds it to the ayah's gem row the same way).
+    for prev, d in zip(out, out[1:]):
+        if prev["merges_next"]:
+            first = next((j for j, c in enumerate(d["sounds"]) if c not in "aiuAIUeE"), None)
+            if first is not None and first not in d["gem"]:
+                d["gem"] = sorted(d["gem"] + [first])
     return out

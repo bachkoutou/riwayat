@@ -124,3 +124,14 @@ class FromTheWholeText(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IdghamAcrossWords(unittest.TestCase):  # 2:18 «وَرَعْدٞ وَبَرْقٞ يَجْعَلُونَ»
+    def test_the_tanwin_merges_and_the_next_letter_is_doubled(self):
+        from phonemizer.core import ayah_detail
+        d = ayah_detail(["وَرَعْدٞ", "وَبَرْقٞ", "يَجْعَلُونَ", "أَصَٰبِعَهُمْ"], mushaf="warsh")
+        self.assertEqual([x["sounds"] for x in d[:3]], ["وaرaعدu", "وaبaرقu", "يaجعaلUنa"])
+        self.assertIn("idgham", d[0]["rules"])  # into the waw
+        self.assertIn("idgham", d[1]["rules"])  # into the ya
+        self.assertIn(0, d[1]["gem"])  # «وَّبَرْقٌ»: the waw doubled
+        self.assertIn(0, d[2]["gem"])  # «يَّجْعَلُونَ»: the ya doubled
