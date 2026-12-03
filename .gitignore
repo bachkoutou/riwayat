@@ -6,3 +6,4 @@ spike/models/
 __pycache__/
 .DS_Store
 spike/out/
+out/
