@@ -270,7 +270,10 @@ async function consentView() {
     } });
     me = await api("/api/me");
     me.riwayat ||= ["warsh"];
-    location.hash = "#/";
+    setRiwayah(me.riwayat.includes(riw) ? riw : me.riwayat[0]);
+    await syncMine();
+    // The consent page may already be at "#/" (shown in place of the home page): then no hashchange fires.
+    if ((location.hash || "#/") === "#/") route(); else location.hash = "#/";
   };
 }
 
