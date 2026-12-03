@@ -419,7 +419,7 @@ async function riwayatView(n) {
 }
 
 // Job 3: the list of scripts, then one script.
-const KIND = { correct: "قراءة صحيحة", memorization: "مع أخطاء حفظ مقصودة", riwayah: "مع أوجه حفص في كلمات" };
+const KIND = { correct: "قراءة صحيحة", riwayah: "مع كلمات مغيّرة عمدًا" };
 async function recordList() {
   const scripts = await load("scripts");
   if (!me.consent.training) {
@@ -455,10 +455,18 @@ async function recordView(id) {
   recorder($("#rec"), async (blob, dur) => {
     const rid = await uploadRecording(blob, dur, "test", s.id, uid());
     $("#rec").innerHTML = `<p class="muted">أُرسل التسجيل.</p>`;
-    $("#after").innerHTML = `<p>هل قرأتم كما طُلب؟</p>
+    const swap = s.mistakes.find((m) => m.type === "swap_word");
+    const swapWord = swap && s.passage.ayahs.flatMap((a) => a.words).find((w) => w.id === swap.at);
+    $("#after").innerHTML = `${swap ? `<p>ما الكلمة التي قرأتموها مكان «${esc(swapWord?.text)}»؟</p><input type="text" id="swapped">` : ""}
+      <p>هل قرأتم كما طُلب؟</p>
       <p><button class="primary" data-as="1">نعم، كما طُلب</button><button data-as="0">لا، اختلف شيء</button></p>
       <textarea id="rnote" placeholder="ما الذي اختلف؟" hidden></textarea><p><button id="rsave" hidden>حفظ</button></p>`;
-    const save = (asAsked) => { answer("record", s.id, { recording: rid, as_asked: asAsked }, $("#rnote").value); location.hash = "#/record"; };
+    const save = (asAsked) => {
+      const said = $("#swapped")?.value.trim();
+      if (swap && !said) { toast("اكتبوا الكلمة التي قرأتموها مكان الكلمة المعلّمة"); return; }
+      answer("record", s.id, { recording: rid, as_asked: asAsked, ...(swap ? { swapped: said } : {}) }, $("#rnote").value);
+      location.hash = "#/record";
+    };
     $("[data-as='1']").onclick = () => save(true);
     $("[data-as='0']").onclick = () => { $("#rnote").hidden = false; $("#rsave").hidden = false; };
     $("#rsave").onclick = () => save(false);

@@ -88,8 +88,9 @@ def _ar(n):
 
 
 def scripts(sections, diff_items):
-    """Test recitation scripts (spec §5): for each passage, read correctly; with planned memorization mistakes;
-    with some words in Hafs's form. Each planned mistake is at a surah:ayah(:word), so a test can be scored."""
+    """Test recitation scripts (spec §5): for each passage, read correctly; then with some words in Hafs's form and
+    one word swapped. Each planned change is at a surah:ayah:word, so a test can be scored. Skipped ayahs, repeats
+    and early stops are cut from public recordings instead (step 4)."""
     ayah_of = {a["id"]: a for sec in sections for a in sec["ayahs"]}
     name_of = {sec["surah"]: sec["name"] for sec in sections}
     out = []
@@ -98,17 +99,6 @@ def scripts(sections, diff_items):
         passage = {"id": f"{s}:{a0}-{a1}", "title": f"{name_of[s]} {_ar(a0)}–{_ar(a1)}",
                    "ayahs": [{"id": a["id"], "words": [{"id": w["id"], "text": w["text"]} for w in a["words"]]}
                              for a in ayahs]}
-        first = ayahs[0]["words"]
-        mid = first[len(first) // 2]
-        rep = ayahs[2]["words"][: min(3, len(ayahs[2]["words"]))]
-        memo = [
-            {"type": "swap_word", "at": mid["id"],
-             "instruction": f"في الآية {_ar(a0)}: ضع مكان «{mid['text']}» كلمة أخرى قريبة منها، واكتبها في الملاحظة"},
-            {"type": "skip_ayah", "at": f"{s}:{a0 + 1}", "instruction": f"تخطَّ الآية {_ar(a0 + 1)} كلها"},
-            {"type": "repeat", "at": rep[0]["id"],
-             "instruction": f"في الآية {_ar(a0 + 2)}: أعد «{' '.join(w['text'] for w in rep)}» مرتين"},
-            {"type": "stop_early", "at": f"{s}:{a1}", "instruction": f"توقف قبل الآية {_ar(a1)}: لا تقرأها"},
-        ]
         cands = []
         for d in diff_items:
             ds, da, dw = map(int, d["warsh"].split(":"))
@@ -122,10 +112,16 @@ def scripts(sections, diff_items):
                     "read_as": {"text": h["texts"]["hafs"], "said": h["said"], "code": h["code"]},
                     "instruction": f"اقرأ «{warsh['texts']['warsh']}» كما في مصحف حفص: «{h['texts']['hafs']}»"}))
         hafs = _pick(cands, 5)
+        taken = {tuple(map(int, m["at"].split(":")[1:])) for m in hafs}
+        swap = next(w for a in ayahs for w in a["words"][1:-1]
+                    if not any(ta == int(w["id"].split(":")[1]) and abs(tw - int(w["id"].split(":")[2])) <= 1
+                               for ta, tw in taken))
+        changes = sorted(hafs + [{"type": "swap_word", "at": swap["id"],
+                                  "instruction": f"ضع مكان «{swap['text']}» كلمة أخرى قريبة منها في المعنى أو اللفظ"}],
+                         key=lambda m: tuple(map(int, m["at"].split(":"))))
         for kind, mistakes, what in (
                 ("correct", [], "اقرأ المقطع كما تقرؤه برواية ورش، بلا أخطاء"),
-                ("memorization", memo, "اقرأ المقطع برواية ورش مع هذه الأخطاء المقصودة"),
-                ("riwayah", hafs, "اقرأ المقطع برواية ورش، إلا هذه الكلمات فاقرأها كما يقرؤها حفص")):
+                ("riwayah", changes, "اقرأ المقطع برواية ورش، إلا هذه الكلمات: اقرأها كما هو مطلوب")):
             out.append({"id": f"{passage['id']}/{kind}", "kind": kind, "passage": passage, "what": what,
                         "mistakes": mistakes})
     return out

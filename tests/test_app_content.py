@@ -102,29 +102,31 @@ class Content(unittest.TestCase):
             for form in item["forms"]:
                 self.assertTrue(set(form["from"]) <= {"hafs", "warsh", "qaloon"})
 
-    def test_three_scripts_per_passage_correct_memorization_riwayah(self):
+    def test_two_scripts_per_passage_correct_and_changed(self):
+        # Skipped ayahs, repeats and early stops are cut from public recordings (step 4): only what needs a live
+        # voice is recorded (asked by the user, 2026-12-03).
         scripts = self.docs["scripts"]["items"]
         kinds = {}
         for sc in scripts:
-            kinds.setdefault(sc["passage"]["id"], set()).add(sc["kind"])
+            kinds.setdefault(sc["passage"]["id"], []).append(sc["kind"])
         self.assertGreaterEqual(len(kinds), 6)
         for p, k in kinds.items():
-            self.assertEqual(k, {"correct", "memorization", "riwayah"}, p)
+            self.assertEqual(sorted(k), ["correct", "riwayah"], p)
 
-    def test_memorization_script_plans_one_of_each_mistake_inside_its_passage(self):
-        sc = next(x for x in self.docs["scripts"]["items"] if x["kind"] == "memorization")
-        self.assertEqual(sorted(m["type"] for m in sc["mistakes"]), ["repeat", "skip_ayah", "stop_early", "swap_word"])
-        ayahs = {a["id"] for a in sc["passage"]["ayahs"]}
-        for m in sc["mistakes"]:
-            self.assertIn(":".join(m["at"].split(":")[:2]), ayahs)
-            self.assertTrue(m["instruction"])
-
-    def test_riwayah_script_asks_for_hafs_forms_that_differ_from_warsh(self):
+    def test_changed_script_has_hafs_forms_and_one_word_swap_apart(self):
         diffs = {d["warsh"]: d for d in self.docs["differences"]["items"]}
         for sc in (x for x in self.docs["scripts"]["items"] if x["kind"] == "riwayah"):
-            self.assertTrue(1 <= len(sc["mistakes"]) <= 5)
-            for m in sc["mistakes"]:
-                self.assertEqual(m["type"], "hafs_form")
+            hafs = [m for m in sc["mistakes"] if m["type"] == "hafs_form"]
+            swap = [m for m in sc["mistakes"] if m["type"] == "swap_word"]
+            self.assertTrue(1 <= len(hafs) <= 5, sc["id"])
+            self.assertEqual(len(swap), 1, sc["id"])
+            self.assertEqual(len(sc["mistakes"]), len(hafs) + 1)
+            ayahs = {a["id"] for a in sc["passage"]["ayahs"]}
+            s_, a_, w_ = map(int, swap[0]["at"].split(":"))
+            self.assertIn(f"{s_}:{a_}", ayahs)
+            for m in hafs:
+                ms, ma, mw = map(int, m["at"].split(":"))
+                self.assertFalse(ma == a_ and abs(mw - w_) <= 1, (sc["id"], m["at"], swap[0]["at"]))
                 forms = diffs[m["at"]]["forms"]
                 warsh = next(f for f in forms if "warsh" in f["from"])
                 self.assertNotEqual(m["read_as"]["code"], warsh["code"])
@@ -133,7 +135,7 @@ class Content(unittest.TestCase):
 
     def test_al_hamdu_is_not_a_hafs_form_to_read(self):
         sc = next(x for x in self.docs["scripts"]["items"] if x["id"] == "1:1-7/riwayah")
-        self.assertEqual([m["at"] for m in sc["mistakes"]], ["1:3:1"])
+        self.assertEqual([m["at"] for m in sc["mistakes"] if m["type"] == "hafs_form"], ["1:3:1"])
 
     def test_questions_are_numbered_and_in_arabic(self):
         qs = self.docs["questions"]["items"]

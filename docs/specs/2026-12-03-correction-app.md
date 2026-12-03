@@ -66,13 +66,16 @@ Their licence is unknown: they're shown only to the invited people, behind the l
 
 ## 5. Test recitation scripts (job 3)
 
-Generated from the sample, each a passage of 3–7 ayahs, in three kinds:
+Generated from the sample, each a passage of 3–7 ayahs, in two kinds (7 passages × 2 = 14 recordings a reciter):
 
-| Kind | Instruction | Planned mistakes |
+| Kind | Instruction | Planned changes |
 |---|---|---|
 | `correct` | Read it as you were taught | none |
-| `memorization` | Read it with these mistakes | one each of: skip an ayah, swap a word for a near one, repeat a phrase, stop early |
-| `riwayah` | Read these words as Hafs reads them | 3–5 words from the list of differences |
+| `riwayah` | Read it, changing these words | 1–5 words in Hafs's form (from the list of differences), and one word swapped for a near one (the reciter types which) |
+
+Only what needs a live voice is recorded (asked by the user, 2026-12-03). Skipped ayahs, repeated phrases and early
+stops are made instead by cutting and joining the public ayah recordings (step 4): more of them, in more voices, at
+no cost to the reciters.
 
 The script stores where each planned mistake is (surah:ayah:word), so the test can be scored without listening. The
 reciter confirms they read it as asked, or notes what differed; that note wins over the script. Each passage is
