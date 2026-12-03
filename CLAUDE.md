@@ -8,8 +8,11 @@ Start with `docs/handoff.md`: what was decided, why, and the first steps.
 
 ## Hard rules
 
-- Never create, modify, or delete anything outside this folder. `/Users/aberejeb/tilawati` and
-  `/Users/aberejeb/zaytouna` are read-only references: never write there.
+- Never create, modify, or delete anything outside this folder, except in `/Users/aberejeb/tilawati` as below.
+  `/Users/aberejeb/zaytouna` is a read-only reference: never write there.
+- Tilawati (user's yes, 2026-12-03): may be changed from here **only on its experimental branch** (in a git worktree
+  under its `.worktrees/`, following Tilawati's own `CLAUDE.md`), and deployed **only as the separate experimental
+  copy** (its own Worker), never its `main` branch or its public `tilawati` Worker without a specific yes.
 - Never install global tools, runtimes, or system software without the user's explicit approval. Project-local
   environments (a Python venv inside this folder, `node_modules`) are fine.
 - Spending money needs the user's yes each time: renting a GPU, paid storage, any paid service. Stop GPU machines as
