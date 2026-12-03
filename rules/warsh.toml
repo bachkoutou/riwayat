@@ -201,6 +201,17 @@ examples = ["2:30 هَٰٓؤُلَآءِ ان"]
 options = ["tasheel", "ibdal as a long vowel (madd)", "the exact options per vowel pair: for the reciters"]
 status = "draft"
 
+[rules.two-hamzas-in-word]
+riwayah = "warsh"
+name_ar = "الهمزتان في كلمة"
+name_en = "Two hamzas in one word"
+what = "The second is softened, with no alif between (that is Qalun). The text writes it as a hamza letter («أَئِنَّكُمْ»), not at all with a round zero on the first («أَ۟ذَا»: its vowel is a kasra, a damma in a passive verb), or as a ya with the low dot («أَي۪مَّةَ»)."
+what_ar = "تُسهَّل الثانية بلا إدخال ألف بينهما. يكتبها النص همزةً («أَئِنَّكُمْ»)، أو لا يكتبها ويضع صفرًا مستديرًا على الأولى («أَ۟ذَا»: وحركتها كسرة، وضمة في المبني للمجهول)، أو ياءً تحتها نقطة («أَي۪مَّةَ»)."
+found_by = "context"
+examples = ["6:20 أَئِنَّكُمْ", "13:5 أَ۟ذَا", "9:12 أَي۪مَّةَ"]
+options = ["tasheel", "ibdal (where the reciters accept it, e.g. أئمة with a ya)"]
+status = "draft"
+
 [rules.silat-mim]
 riwayah = "warsh"
 name_ar = "صلة ميم الجمع"

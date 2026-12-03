@@ -1,0 +1,131 @@
+# The reading rules the phonemizer applies for Qalun (mushaf="qaloon"), beyond the rules shared by all riwayat
+# (riwayah = "shared" in rules/warsh.toml, which apply to Qalun as they are).
+#
+# Every rule is Claude's DRAFT until the Qalun reciter confirms it (same fields as rules/warsh.toml). The starting
+# point is what the KFGQPC Qalun text writes: Qalun from Abu Nashit, by al-Shatibiyya, as the Madinah mushaf of
+# Qalun (docs/specs/2026-12-03-qalun-in-the-app.md §3).
+
+[rules.alladhina-lam]
+riwayah = "qaloon"
+name_ar = "اللام المشددة غير المعلَّمة"
+name_en = "The doubled lam the text leaves unmarked"
+what = "«اَ۬لذِينَ», «اَ۬لتِي»: the Qalun text, like the Warsh text, writes the doubled lam without a shadda."
+what_ar = "«الذين» و«التي»: يكتب نص قالون اللام المشددة بلا شدة، كنص ورش، والبرنامج يشددها."
+found_by = "context"
+examples = ["1:6 اَ۬لذِينَ"]
+status = "draft"
+
+[rules.naql-al-short]
+riwayah = "qaloon"
+name_ar = "ألف الوصل بعد حرف"
+name_en = "The alif of al- after a prefix"
+what = "«أَفَبِالْبَٰطِلِ»: the alif after the prefix is hamzat al-wasl, not a long vowel. (Qalun has no naql.)"
+what_ar = "«أفبالباطل»: الألف بعد الباء همزة وصل لا تُنطق، وليست حرف مدّ. (ولا نقل عند قالون.)"
+found_by = "context"
+examples = ["16:72 أَفَبِالْبَٰطِلِ"]
+status = "draft"
+
+[rules.imala]
+riwayah = "qaloon"
+name_ar = "الإمالة"
+name_en = "Imala (the vowel between a and i)"
+what = "Qalun has almost none. The Qalun text marks it (low dot) only in «هَارٍ» (9:110). «التوراة» (taqlil by one wajh) is written with a plain fatha."
+what_ar = "لا يكاد قالون يميل. لا يعلّمها نص قالون (بنقطة تحت الحرف) إلا في «هارٍ» (التوبة ١١٠). و«التوراة» (بالتقليل في وجه) مكتوبة بالفتح: هل يقبل التطبيق الوجهين؟"
+found_by = "mark"
+examples = ["9:110 ه۪ارٖ"]
+options = ["«التوراة»: fath or taqlil"]
+status = "draft"
+
+[rules.ikhtilas]
+riwayah = "qaloon"
+name_ar = "الاختلاس"
+name_en = "The vowel said briefly (ikhtilas)"
+what = "«نِعِمَّا» (2:271, 4:58): the kasra of the ain said briefly; the text marks it with the low dot. The program writes a plain kasra for now; iskan is the other wajh."
+what_ar = "«نِعِمَّا»: تُختلس كسرة العين (يُنطق بثلثيها)، ويعلّمها النص بنقطة تحت العين. يكتبها البرنامج الآن كسرةً عادية؛ والإسكان وجه آخر."
+found_by = "mark"
+examples = ["2:270 فَنِع۪مَّا", "4:57 نِع۪مَّا"]
+options = ["ikhtilas", "iskan"]
+status = "draft"
+
+[rules.tasheel]
+riwayah = "qaloon"
+name_ar = "التسهيل"
+name_en = "The softened hamza (between hamza and its vowel)"
+what = "Marked by a filled dot above an alif, as in the Warsh text. Sound ٴ."
+what_ar = "علامتها نقطة مطموسة فوق الألف، كنص ورش: تُنطق الهمزة بين الهمزة وحرف المد (ٴ)."
+found_by = "mark"
+examples = ["2:6 ءَٰا۬نذَرْتَهُمْ"]
+status = "draft"
+
+[rules.two-hamzas-in-word]
+riwayah = "qaloon"
+name_ar = "الهمزتان في كلمة"
+name_en = "Two hamzas in one word"
+what = "The second is softened, with an alif between the two (idkhal): the text writes the small alif on the first. «أَئِمَّةَ» without the alif. Where the second isn't written («أَٰ۟ذَا»), its vowel is a kasra, or a damma in a passive verb («أَٰ۟نزِلَ»)."
+what_ar = "تُسهَّل الثانية مع إدخال ألف بينهما (والنص يكتب ألفًا صغيرة على الأولى)، و«أئمة» بلا إدخال. وحيث لا تُكتب الثانية («أَٰ۟ذَا») فحركتها كسرة، أو ضمة في الفعل المبني للمجهول («أَٰ۟نزِلَ»)."
+found_by = "context"
+examples = ["6:20 أَٰئِنَّكُمْ", "13:5 أَٰ۟ذَا", "38:7 أَٰ۟نزِلَ", "9:12 أَي۪مَّةَ"]
+options = ["tasheel with idkhal", "the other options the reciter accepts"]
+status = "draft"
+
+[rules.two-hamzas-across-words]
+riwayah = "qaloon"
+name_ar = "الهمزتان من كلمتين"
+name_en = "Two hamzas across two words"
+what = "Same vowel: with fatha the first is dropped («جَا أَحَدٞ», written so); with kasra or damma the first is softened (the text drops it and puts a round zero: «اَ۬لنِّسَآ۟ إِلَّا»). Different vowels: the second is changed as the text marks it, as in Warsh."
+what_ar = "إذا اتفقت الحركتان: المفتوحتان تُسقط الأولى («جَا أَحَدٌ»، مكتوبة كذلك)، والمكسورتان والمضمومتان تُسهَّل الأولى (يحذفها النص ويضع صفرًا مستديرًا: «النِّسَآ۟ إِلَّا»). وإذا اختلفتا غُيّرت الثانية كما يعلّمها النص، كورش."
+found_by = "context"
+examples = ["4:43 جَا أَحَدٞ", "4:22 اَ۬لنِّسَآ۟ إِلَّا", "2:30 هَٰؤُلَآ۟ إِن"]
+status = "draft"
+
+[rules.ana-alif]
+riwayah = "qaloon"
+name_ar = "ألف «أنا»"
+name_en = "The alif of «أنا»"
+what = "Said before a hamza (then a madd munfasil, short as the mushaf); elsewhere only when stopping. The Qalun text writes no madda there, so the program looks at the next word. Before a hamza with kasra («أَنَا إِلَّا») Qalun has two wajhs: the program says it."
+what_ar = "تُنطق قبل الهمزة (فتكون مدًّا منفصلًا، مقصورًا كما في المصحف)، ولا تُنطق في غير ذلك إلا عند الوقف. ولا يكتب نص قالون مدّة هناك، فينظر البرنامج إلى الكلمة التالية. وقبل الهمزة المكسورة («أَنَا إِلَّا») لقالون وجهان: البرنامج يُثبتها."
+found_by = "context"
+examples = ["6:165 وَأَنَا أَوَّلُ", "20:11 أَنَا رَبُّكَ", "7:188 أَنَا إِلَّا"]
+options = ["before a kasra hamza: said", "before a kasra hamza: not said"]
+status = "draft"
+
+[rules.silat-mim]
+riwayah = "qaloon"
+name_ar = "ميم الجمع"
+name_en = "The plural mim"
+what = "Written with a sukun («عَلَيْهِمْ»): no silah, the Madinah mushaf's choice. Silah is Qalun's other wajh (a question for the reciter)."
+what_ar = "مكتوبة ساكنة («عَلَيْهِمْ»)، وهو اختيار المصحف. والصلة وجه آخر لقالون (سؤال للقارئ)."
+found_by = "spelling"
+examples = ["1:7 عَلَيْهِمْ", "2:5 عَلَيْهِمْ"]
+options = ["iskan", "silah"]
+status = "draft"
+
+[rules.hamza-kept]
+riwayah = "qaloon"
+name_ar = "تحقيق الهمز"
+name_en = "The hamza kept"
+what = "Spelled in the text: no naql («أَلِيمٌ»), no change of a hamza with sukun («يُؤْمِنُونَ»), unlike Warsh."
+what_ar = "مكتوب في النص: لا نقل («أَلِيمٌ»)، ولا إبدال للهمزة الساكنة («يُؤْمِنُونَ»)، بخلاف ورش."
+found_by = "spelling"
+examples = ["2:2 يُؤْمِنُونَ", "2:9 أَلِيمُۢ"]
+status = "draft"
+
+[rules.ha-sukun]
+riwayah = "qaloon"
+name_ar = "إسكان الهاء"
+name_en = "The ha with sukun after wa, fa, la"
+what = "Spelled in the text: «وَهْوَ», «فَهْيَ», «لَهْوَ»."
+what_ar = "مكتوب في النص: «وَهْوَ»، «فَهْيَ»، «لَهْوَ»."
+found_by = "spelling"
+examples = ["2:28 وَهْوَ", "2:73 فَهْيَ"]
+status = "draft"
+
+[rules.madd-lengths]
+riwayah = "qaloon"
+name_ar = "مقادير المدود"
+name_en = "Madd lengths"
+what = "Draft: munfasil 2 (the mushaf writes no madda: qasr) or 4; muttasil 4 or 5; lazim 6; arid 2, 4 or 6; leen 2 (at a stop 2, 4 or 6); no badal."
+what_ar = "مسودة: المنفصل حركتان (لا يكتب المصحف مدّة: القصر) أو أربع؛ المتصل أربع أو خمس؛ اللازم ست؛ العارض للسكون ٢ أو ٤ أو ٦؛ اللين حركتان (وعند الوقف ٢ أو ٤ أو ٦)؛ ولا بدل."
+found_by = "todo"
+options = ["munfasil: 2 or 4", "muttasil: 4 or 5"]
+status = "draft"

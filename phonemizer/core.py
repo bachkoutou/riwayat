@@ -54,6 +54,7 @@ IMALA_SHORT, IMALA_LONG = "e", "E"  # a vowel with imala or taqlil (between a an
 TASHEEL = "ٴ"  # a softened hamza (between hamza and the vowel)
 LONG = {"a": "A", "i": "I", "u": "U", IMALA_SHORT: IMALA_LONG}
 SHORT = {v: k for k, v in LONG.items()}
+NAFI = ("warsh", "qaloon")  # the two riwayat from Nafi': their KFGQPC texts mark things the same way
 
 
 @dataclass
@@ -73,6 +74,8 @@ class Unit:
     soft: bool = False  # Warsh: changed or softened hamza mark (draft)
     carrier: str | None = None  # the letter a hamza was written on, when it was a ya
     naql: bool = False  # Warsh: a word-initial bare alif with a vowel: the hamza whose vowel moved back (naql)
+    second_hamza: bool = False  # the second of two hamzas in one word («أَئِنَّكُمْ»): softened (tasheel)
+    ikhtilas: bool = False  # Qalun: «نِعِمَّا», the kasra said briefly
     marks: set = field(default_factory=set)
 
     @property
@@ -81,13 +84,20 @@ class Unit:
 
 
 def parse_word(word: str, mushaf: str) -> list[Unit]:
-    """Read a word into units, translating the mushaf's marks. `mushaf` is "hafs" or "warsh" (KFGQPC texts)."""
+    """Read a word into units, translating the mushaf's marks. `mushaf` is "hafs", "warsh" or "qaloon" (KFGQPC
+    texts; Warsh and Qalun use the same marks)."""
     units: list[Unit] = []
     word = word.replace("\u0622", "\u0627\u0653")  # آ as one character = alif + madda
     for ch in word:
         if ch in PAUSE_SIGNS:
             continue
         if _is_mark(ch):
+            if units and ch in VOWEL and units[-1].marks & {SMALL_YA, SMALL_WAW} and units[-1].marks & set(VOWEL):
+                # 27:37 «ءَاتَيٰنِۦَ»: a vowel after the small ya is that ya's: a ya letter with its vowel (آتانِيَ).
+                small = SMALL_YA if SMALL_YA in units[-1].marks else SMALL_WAW
+                units[-1].marks.discard(small)
+                units.append(Unit(base="ي" if small == SMALL_YA else "و", marks={ch}))
+                continue
             if units:
                 units[-1].marks.add(ch)
             continue
@@ -114,15 +124,44 @@ def parse_word(word: str, mushaf: str) -> list[Unit]:
         _apply_marks(u)
         _mushaf_marks(u, i, mushaf, out)
         out.append(u)
-    if mushaf == "warsh":
-        _warsh_spelling(out)
+    if mushaf in NAFI:
+        _warsh_spelling(out, mushaf)
     return out
 
 
-def _warsh_spelling(units: list[Unit]) -> None:
-    """Conventions of the KFGQPC Warsh text that need a letter's neighbours (drafts, for the reciters)."""
-    # 2:13: the low mark on an initial alif followed by a vowel is naql (the hamza of the word), not wasl.
-    if len(units) > 1 and units[0].wasl and LOW_STOP in units[0].marks and units[1].vowel and not units[1].sukun:
+def _two_hamzas_in_word(units: list[Unit]) -> None:
+    """Two hamzas at the start of a word («أَئِنَّكُمْ», «ءَأَنذَرْتَهُمْ» are written otherwise): the second is softened.
+    The texts write it in three ways: as a hamza letter («أَئِنَّكُمْ»); not at all, a round zero on the first
+    («أَ۟ذَا»: إذا, «أَٰ۟نزِلَ»: أُنزل); or as a letter with the low mark («أَي۪مَّةَ», «أَٰوْ۟نَبِّئُكُم»). An unwritten
+    second hamza has a damma before an unvowelled letter (a passive verb: أُنزل، أُشهدوا، أُلقي), else a kasra. The
+    small alif the Qalun text writes on the first is the alif Qalun puts between the two (idkhal). Drafts."""
+    h = 1 if len(units) > 1 and units[0].base in "وف" and units[0].vowel and not units[0].shadda else 0
+    if len(units) < h + 2 or units[h].base != "أ" or units[h].vowel != "a":
+        return
+    first, v = units[h], units[h + 1]
+    if v.base == "و" and ROUND_ZERO in v.marks:  # «أَٰوْ۟نَبِّئُكُم»: the second hamza's damma, as a waw
+        first.silent = False
+        v.base, v.vowel, v.silent, v.sukun, v.second_hamza = "ء", "u", False, False, True
+    elif ROUND_ZERO in first.marks:
+        first.silent = False
+        units.insert(h + 1, Unit(base="ء", vowel="i" if v.vowel and not v.sukun else "u", second_hamza=True))
+    elif v.base in "ئأؤء" and v.vowel:
+        v.second_hamza = True
+    elif v.base == "ي" and LOW_STOP in v.marks:
+        v.base, v.vowel, v.imala, v.second_hamza = "ء", "i", False, True
+
+
+def _warsh_spelling(units: list[Unit], mushaf: str = "warsh") -> None:
+    """Conventions of the KFGQPC Warsh and Qalun texts that need a letter's neighbours (drafts, for the reciters)."""
+    _two_hamzas_in_word(units)
+    # 2:13: the low mark on an initial alif followed by a vowel is naql (the hamza of the word), not wasl; but on
+    # a vowelled alif before a doubled letter it is hamzat al-wasl («اِ۪تَّبِعْ», «اِتَّخَذُوا»; «ا۪نَّ», with no
+    # vowel written, is إِنَّ). Qalun has no naql.
+    if (mushaf == "qaloon" and len(units) > 1 and units[0].wasl and LOW_STOP in units[0].marks and not units[0].vowel
+            and units[1].vowel and not units[1].sukun):
+        units[0].vowel = "i"  # 5:15 «ا۪لَىٰ»: the mark below stands for the hamza's kasra (after another hamza)
+    if (mushaf == "warsh" and len(units) > 1 and units[0].wasl and LOW_STOP in units[0].marks and units[1].vowel
+            and not units[1].sukun and not (units[1].shadda and units[0].vowel)):
         units[0].wasl, units[0].naql = False, True
         units[0].vowel = units[0].vowel or "i"  # 21:45 «ا۪ذَا»: the mark below stands for the hamza's kasra (draft)
     # 76:1: a ya with a sukun and a hamza mark, before an alif carrying the tanwin: ya sakin, then the hamza.
@@ -159,6 +198,9 @@ def _warsh_spelling(units: list[Unit]) -> None:
                 and (follow.base == "ل" or follow.shadda or follow.sukun)
                 and all(x.base in "وفبكل" and x.vowel for x in units[:i])):
             u.wasl = True
+        # Qalun, «نِعِمَّا» (2:270, 4:58): the low mark before the doubled mim is the kasra said briefly (ikhtilas).
+        if mushaf == "qaloon" and u.imala and u.base == "ع" and follow is not None and follow.shadda:
+            u.imala, u.ikhtilas, u.vowel = False, True, "i"
         # The imala mark stands where the fatha would be.
         if u.imala and not u.vowel:
             u.vowel = "a"
@@ -281,7 +323,7 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
     letters = "".join(u.base for u in units)
     for idx, u in enumerate(units):
         follow = units[idx + 1] if idx + 1 < len(units) else None
-        if idx == 0 and mushaf == "warsh" and _two_hamzas(units, prev):
+        if idx == 0 and mushaf in NAFI and _two_hamzas(units, prev):
             _note(notes, "two-hamzas-across-words")
             v = u.vowel or prev[-1].vowel or "a"  # the text often leaves the vowel out: the previous hamza's (draft)
             out += [TASHEEL, LONG[v] if u.long_after else v]  # 2:30 «هَٰٓؤُلَآءِ ان» (draft: one wajh)
@@ -292,6 +334,10 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                 out += ["ء", _wasl_start_vowel(units, mushaf)]
             continue
         if u.silent:
+            continue
+        if u.second_hamza:
+            _note(notes, "two-hamzas-in-word")
+            out += [TASHEEL, LONG[u.vowel] if u.long_after else u.vowel]
             continue
         if u.naql:
             _note(notes, "naql" if not first else "naql-at-ayah-start")
@@ -312,11 +358,13 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             if base in ("ا", "ى") or (base == DOTLESS_YA and out and out[-1] in ("a", IMALA_SHORT)):
                 if after_tanwin:
                     continue
-                if mushaf == "warsh" and base == "ا" and follow is not None and follow.sukun:
+                if (mushaf in NAFI and base == "ا" and follow is not None and follow.sukun
+                        and (mushaf == "warsh" or (follow.base == "ل" and idx + 2 < len(units)))):
                     _note(notes, "naql-al-short")
                     continue  # «اَ۬لَاسْمَآءَ»: an alif before a sukun isn't a long vowel (the hamza dropped by naql)
-                if (mushaf == "warsh" and base == "ا" and follow is None and not u.madda and nxt is not None
-                        and letters.endswith("أنا")):
+                if (mushaf in NAFI and base == "ا" and follow is None and not u.madda and nxt is not None
+                        and letters.lstrip("وف") == "أنا" and not units[-2].shadda
+                        and not (mushaf == "qaloon" and _first_unit_hamza(nxt))):
                     _note(notes, "ana-alif")
                     continue  # 20:11 «أَنَا رَبُّكَ»: the alif is said only at a stop or (written with madda) before hamza
                 if out and out[-1] in ("a", IMALA_SHORT):
@@ -377,6 +425,8 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             gem.append(len(out))
         out.append(_consonant(base))
         v = u.vowel
+        if u.ikhtilas:
+            _note(notes, "ikhtilas")
         if v == "a" and u.imala:
             _note(notes, "imala")
             v = IMALA_SHORT  # «ر۪ء۪ا», «مُوس۪ىٰ»: imala / taqlil (draft: one sound for both degrees)
@@ -399,14 +449,14 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             after_tanwin = True
             if u.iqlab:
                 out.append("م" if nxt is not None else "ن")  # nothing follows: the tanwin's noon is plain
-            elif nxt is not None and nxt[0].naql and not (mushaf == "warsh" and _two_hamzas(nxt, units)):
+            elif nxt is not None and nxt[0].naql and not (mushaf in NAFI and _two_hamzas(nxt, units)):
                 _note(notes, "naql-onto-tanwin")
                 v = nxt[0].vowel
                 out += ["ن", LONG[v] if nxt[0].long_after else v]  # «بِقَبَسٍ اَوَ», «سُوٓءٍ اٰيَةً»: naql onto the noon
             elif nxt is not None and _starts_with_wasl(nxt):
                 _note(notes, "tanwin-before-wasl")
                 # 2:61: the noon takes a kasra before hamzat al-wasl; the Warsh text writes that vowel on the alif.
-                out += ["ن", (nxt[0].vowel if mushaf == "warsh" else None) or "i"]
+                out += ["ن", (nxt[0].vowel if mushaf in NAFI else None) or "i"]
             elif u.tanwin_merged and nxt is not None:
                 nl = _first_sound_letter(nxt)
                 if nl in IKHFA:
@@ -416,6 +466,15 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                     gem.append(-1)  # idgham: nothing said; the next letter is doubled
             else:
                 out.append("ن")
+    # Qalun, two hamzas across words with the same vowel (4:22 «النِّسَآ۟ إِلَّا»): the text drops the first hamza
+    # and marks its place with a round zero. With kasra or damma it is softened (with fatha it is dropped: «جَا أَحَدٞ»).
+    last = units[-1] if units else None
+    if (mushaf == "qaloon" and nxt is not None and last is not None and last.base == "ا" and last.madda
+            and ROUND_ZERO in last.marks and _first_unit_hamza(nxt) and nxt[0].vowel in ("i", "u") and out):
+        _note(notes, "two-hamzas-across-words")
+        if out[-1] in SHORT.values() or out[-1] in ("a",):
+            out[-1] = LONG.get(out[-1], out[-1])
+        out += [TASHEEL, nxt[0].vowel]
     # 53:18 «مِنَ اٰيَٰتِ»: the naql of a hamza followed by a long aa lengthens the vowel the text wrote before it.
     if nxt is not None and nxt[0].naql and nxt[0].long_after and out and out[-1] in ("a", IMALA_SHORT) and not after_tanwin:
         _note(notes, "naql")
@@ -446,6 +505,10 @@ def _two_hamzas(units: list[Unit], prev: list[Unit] | None) -> bool:
         al_naql = (units[1].base == "ل" and len(units) > 3 and units[2].base == "ا" and not units[2].madda)
         return not al_naql
     return False
+
+
+def _first_unit_hamza(units: list[Unit]) -> bool:
+    return bool(units) and units[0].base in HAMZAS
 
 
 def _ends_with_hamza(units: list[Unit]) -> bool:
