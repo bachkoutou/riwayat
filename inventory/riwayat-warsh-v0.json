@@ -1,0 +1,319 @@
+{
+ "id": "riwayat-warsh-v0",
+ "size": 41,
+ "extends": {
+  "id": "tilawa-atomic-v3",
+  "size": 38,
+  "credit": "Tilawa (@tilawa/core, MIT); its reference is built with quran-transcript (MIT)"
+ },
+ "vocab": [
+  {
+   "id": 0,
+   "symbol": "blank",
+   "char": "",
+   "category": "special",
+   "meaning": "CTC blank"
+  },
+  {
+   "id": 1,
+   "symbol": "|",
+   "char": "|",
+   "category": "boundary",
+   "meaning": "Explicit word boundary"
+  },
+  {
+   "id": 2,
+   "symbol": "ء",
+   "char": "ء",
+   "category": "consonant",
+   "meaning": "Hamza (glottal stop; includes 41:44 tasheel)"
+  },
+  {
+   "id": 3,
+   "symbol": "ب",
+   "char": "ب",
+   "category": "consonant",
+   "meaning": "Baa"
+  },
+  {
+   "id": 4,
+   "symbol": "ت",
+   "char": "ت",
+   "category": "consonant",
+   "meaning": "Taa"
+  },
+  {
+   "id": 5,
+   "symbol": "ث",
+   "char": "ث",
+   "category": "consonant",
+   "meaning": "Thaa"
+  },
+  {
+   "id": 6,
+   "symbol": "ج",
+   "char": "ج",
+   "category": "consonant",
+   "meaning": "Jeem"
+  },
+  {
+   "id": 7,
+   "symbol": "ح",
+   "char": "ح",
+   "category": "consonant",
+   "meaning": "Haa (pharyngeal)"
+  },
+  {
+   "id": 8,
+   "symbol": "خ",
+   "char": "خ",
+   "category": "consonant",
+   "meaning": "Khaa"
+  },
+  {
+   "id": 9,
+   "symbol": "د",
+   "char": "د",
+   "category": "consonant",
+   "meaning": "Daal"
+  },
+  {
+   "id": 10,
+   "symbol": "ذ",
+   "char": "ذ",
+   "category": "consonant",
+   "meaning": "Dhaal"
+  },
+  {
+   "id": 11,
+   "symbol": "ر",
+   "char": "ر",
+   "category": "consonant",
+   "meaning": "Raa"
+  },
+  {
+   "id": 12,
+   "symbol": "ز",
+   "char": "ز",
+   "category": "consonant",
+   "meaning": "Zay"
+  },
+  {
+   "id": 13,
+   "symbol": "س",
+   "char": "س",
+   "category": "consonant",
+   "meaning": "Seen"
+  },
+  {
+   "id": 14,
+   "symbol": "ش",
+   "char": "ش",
+   "category": "consonant",
+   "meaning": "Sheen"
+  },
+  {
+   "id": 15,
+   "symbol": "ص",
+   "char": "ص",
+   "category": "consonant",
+   "meaning": "Saad (emphatic)"
+  },
+  {
+   "id": 16,
+   "symbol": "ض",
+   "char": "ض",
+   "category": "consonant",
+   "meaning": "Daad (emphatic)"
+  },
+  {
+   "id": 17,
+   "symbol": "ط",
+   "char": "ط",
+   "category": "consonant",
+   "meaning": "Taa (emphatic)"
+  },
+  {
+   "id": 18,
+   "symbol": "ظ",
+   "char": "ظ",
+   "category": "consonant",
+   "meaning": "Zaa (emphatic)"
+  },
+  {
+   "id": 19,
+   "symbol": "ع",
+   "char": "ع",
+   "category": "consonant",
+   "meaning": "Ayn"
+  },
+  {
+   "id": 20,
+   "symbol": "غ",
+   "char": "غ",
+   "category": "consonant",
+   "meaning": "Ghayn"
+  },
+  {
+   "id": 21,
+   "symbol": "ف",
+   "char": "ف",
+   "category": "consonant",
+   "meaning": "Faa"
+  },
+  {
+   "id": 22,
+   "symbol": "ق",
+   "char": "ق",
+   "category": "consonant",
+   "meaning": "Qaf"
+  },
+  {
+   "id": 23,
+   "symbol": "ك",
+   "char": "ك",
+   "category": "consonant",
+   "meaning": "Kaf"
+  },
+  {
+   "id": 24,
+   "symbol": "ل",
+   "char": "ل",
+   "category": "consonant",
+   "meaning": "Lam"
+  },
+  {
+   "id": 25,
+   "symbol": "م",
+   "char": "م",
+   "category": "consonant",
+   "meaning": "Meem (includes ikhfaa shafawi/iqlab with ghunna=2)"
+  },
+  {
+   "id": 26,
+   "symbol": "ن",
+   "char": "ن",
+   "category": "consonant",
+   "meaning": "Noon"
+  },
+  {
+   "id": 27,
+   "symbol": "ه",
+   "char": "ه",
+   "category": "consonant",
+   "meaning": "Haa (glottal)"
+  },
+  {
+   "id": 28,
+   "symbol": "و",
+   "char": "و",
+   "category": "consonant",
+   "meaning": "Waw (consonant/glide)"
+  },
+  {
+   "id": 29,
+   "symbol": "ي",
+   "char": "ي",
+   "category": "consonant",
+   "meaning": "Yaa (consonant/glide)"
+  },
+  {
+   "id": 30,
+   "symbol": "ں",
+   "char": "ں",
+   "category": "nasal",
+   "meaning": "Ikhfaa nasal (noon mukhfah)"
+  },
+  {
+   "id": 31,
+   "symbol": "a",
+   "char": "a",
+   "category": "short_vowel",
+   "meaning": "Short fatha"
+  },
+  {
+   "id": 32,
+   "symbol": "i",
+   "char": "i",
+   "category": "short_vowel",
+   "meaning": "Short kasra"
+  },
+  {
+   "id": 33,
+   "symbol": "u",
+   "char": "u",
+   "category": "short_vowel",
+   "meaning": "Short damma"
+  },
+  {
+   "id": 34,
+   "symbol": "aa",
+   "char": "A",
+   "category": "long_vowel",
+   "meaning": "Atomic long alif madd (includes 11:41 imalah)"
+  },
+  {
+   "id": 35,
+   "symbol": "ii",
+   "char": "I",
+   "category": "long_vowel",
+   "meaning": "Atomic long yaa madd"
+  },
+  {
+   "id": 36,
+   "symbol": "uu",
+   "char": "U",
+   "category": "long_vowel",
+   "meaning": "Atomic long waw madd"
+  },
+  {
+   "id": 37,
+   "symbol": "foreign",
+   "char": "~",
+   "category": "special",
+   "meaning": "Non-Quranic / breath / filler"
+  },
+  {
+   "id": 38,
+   "symbol": "e",
+   "char": "e",
+   "category": "short_vowel",
+   "nearest": "a",
+   "meaning": "Short vowel with imala or taqlil (one sound for both, for now)",
+   "examples": [
+    "2:7 أَبْصٰ۪رِهِمْ (اَبْصَ۪ـ)",
+    "20:9 ر۪ء۪ا (the ra)"
+   ],
+   "status": "draft"
+  },
+  {
+   "id": 39,
+   "symbol": "ee",
+   "char": "E",
+   "category": "long_vowel",
+   "nearest": "A",
+   "meaning": "Long vowel with imala or taqlil (one sound for both, for now)",
+   "examples": [
+    "20:8 مُوس۪ىٰٓ",
+    "2:15 بِالْهُد۪ىٰ",
+    "20:9 اَ۬لنّ۪ارِ"
+   ],
+   "status": "draft"
+  },
+  {
+   "id": 40,
+   "symbol": "tasheel",
+   "char": "ٴ",
+   "category": "consonant",
+   "nearest": "ء",
+   "meaning": "Softened hamza (tasheel bayna bayna); Tilawa folds it into the hamza (41:44)",
+   "examples": [
+    "2:5 ءَٰا۬نذَرْتَهُمْ (Qalun)",
+    "2:30 هَٰٓؤُلَآءِ ان",
+    "2:12 اُ۬لسُّفَهَآءُ اَ۬لَآ"
+   ],
+   "status": "draft"
+  }
+ ],
+ "compact_tokens": "|ءبتثجحخدذرزسشصضطظعغفقكلمنهويںaiuAIU~eEٴ"
+}

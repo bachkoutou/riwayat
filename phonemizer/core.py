@@ -134,6 +134,15 @@ def _warsh_spelling(units: list[Unit]) -> None:
     for i, u in enumerate(units):
         prev = units[i - 1] if i else None
         follow = units[i + 1] if i + 1 < len(units) else None
+        bare_vowel = u.base == "ا" and prev is not None and u.vowel == "a" and u.marks == {FATHA}
+        if bare_vowel and follow is None and not prev.vowel and i > 1:
+            u.iqlab = True  # 43:58 «جَدَلاَۖ بَلْ»: written elsewhere «اَۢ»; here the small mim is missing
+        elif bare_vowel and prev.vowel and follow is not None:
+            if prev.vowel == "i":
+                u.base = "ي"  # 19:18 «لِاَهَبَ»: read «لِيَهَبَ» (draft)
+            else:
+                u.naql = True  # 7:97 «أَوَاَمِنَ»: naql inside the word; the waw already carries the fatha
+                continue
         # Tanwin (or a tanwin turned into m) written on the alif or ya after the letter: it is that letter's.
         if prev and u.base in ("ا", "ى", DOTLESS_YA) and (u.tanwin or u.iqlab):
             prev.tanwin = prev.tanwin or u.tanwin
@@ -277,7 +286,7 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             continue
         if u.naql:
             _note(notes, "naql" if not first else "naql-at-ayah-start")
-            if first:
+            if first and idx == 0:
                 out += ["ء", LONG[u.vowel] if u.long_after else u.vowel]  # at the start of an ayah the hamza is said
             continue
         base = u.base

@@ -103,5 +103,19 @@ class FromTheDifferences(unittest.TestCase):
         self.assertEqual(warsh("ءَامَنَ", "اَ۬لسُّفَهَآءُۖ", "اَ۬لَآ", "إِنَّهُمْ"), ["ءAمaنa", "سuفaهAءu", "ٴaلA", "ءiنaهuم"])
 
 
+
+class FromTheWholeText(unittest.TestCase):
+    """The only words of the whole Warsh text whose spelling the rules above did not cover (inventory test)."""
+
+    def test_naql_inside_a_word_after_a_prefix(self):  # 7:97
+        self.assertEqual(warsh("أَوَاَمِنَ", "أَهْلُ", "اُ۬لْقُر۪ىٰٓ")[:2], ["ءaوaمiنa", "ءaهلu"])
+
+    def test_hamza_after_kasra_changed_to_ya(self):  # 19:18 «لِيَهَبَ» (draft: ask the reciters)
+        self.assertEqual(warsh("رَبِّكِ", "لِاَهَبَ", "لَكِ")[1], "لiيaهaبa")
+
+    def test_tanwin_on_a_final_alif_without_its_small_mim(self):  # 43:58, the only «اَ» without «ۢ» before ب
+        self.assertEqual(warsh("جَدَلاَۖ", "بَلْ", "هُمْ")[0], "جaدaلaم")
+
+
 if __name__ == "__main__":
     unittest.main()

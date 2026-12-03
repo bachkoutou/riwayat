@@ -198,7 +198,7 @@ name_ar = "الإبدال"
 name_en = "A hamza changed into a long vowel or a letter"
 what = "Spelled in the text: «يُومِنُونَ», «فَاتُواْ», «ءَآنذَرْتَهُمْ», «لِيَلَّا»."
 found_by = "spelling"
-examples = ["2:2 يُومِنُونَ", "2:22 فَاتُواْ", "2:5 ءَآنذَرْتَهُمُۥٓ"]
+examples = ["2:2 يُومِنُونَ", "2:22 فَاتُواْ", "2:5 ءَآنذَرْتَهُمُۥٓ", "19:18 لِاَهَبَ (read لِيَهَبَ: to confirm)"]
 status = "draft"
 
 [rules.ya-idafa]
