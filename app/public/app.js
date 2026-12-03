@@ -214,7 +214,7 @@ async function checkView(id) {
     if (onlyRules && !w.rules.length) return "";
     const tags = w.rules.filter((r) => rules.rules[r]).map((r) => `<button class="rule" data-rule="${r}">${esc(rules.rules[r].name_ar)}</button>`).join("");
     return `<div class="card word" data-id="${w.id}">
-      <div class="text">${esc(w.text)}</div><div class="said">${esc(w.said)}</div><div class="code">${esc(w.code)}</div>
+      <div class="text">${esc(w.text)}</div><div class="said">${esc(w.said)}</div>${me.admin ? `<div class="code">${esc(w.code)}</div>` : ""}
       <div>${tags}</div><div class="rule-box"></div>
       <div class="verdict">${Object.entries(VERDICT).map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>
       <div class="more" hidden><textarea placeholder="ملاحظة: ما الصواب؟ أو ما الوجه الآخر؟"></textarea>
@@ -226,7 +226,7 @@ async function checkView(id) {
     <div class="card"><div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
       <div class="covers" id="covers"></div></div>
     <label class="check"><input type="checkbox" id="only" ${onlyRules ? "checked" : ""}> الكلمات التي فيها قاعدة فقط</label>
-    <p class="muted">الرموز: ۪ تحت الحرف = إمالة أو تقليل · ٴ = همزة مسهّلة · ں = نون مخفاة · الشدة لا تظهر في سطر النطق.</p>
+    <p class="muted">الرموز: ۪ تحت الحرف = إمالة أو تقليل · ٴ = همزة مسهّلة · ں = نون مخفاة</p>
     ${cards || `<p class="muted">لا قاعدة في هذه الآية.</p>`}
     <div class="nav">${next ? `<a href="#/check/${next.id}">الآية التالية ←</a>` : `<a href="#/">انتهت العيّنة: إلى الصفحة الرئيسية</a>`}</div>`;
 

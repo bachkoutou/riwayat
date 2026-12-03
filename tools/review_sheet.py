@@ -25,12 +25,20 @@ SHORT_MARK = {"a": FATHA, "i": KASRA, "u": DAMMA, IMALA_SHORT: FATHA + LOW_DOT}
 LONG_LETTER = {"A": FATHA + "ا", "I": KASRA + "ي", "U": DAMMA + "و", IMALA_LONG: FATHA + LOW_DOT + "ا"}
 
 
-def readable(sounds: str) -> str:
-    """Our sound notation as vowelled Arabic letters, for the reciters: «مUسE» → «مُوسَ۪ا»."""
+SHADDA = chr(0x0651)
+
+
+def readable(sounds: str, gem=()) -> str:
+    """Our sound notation as vowelled Arabic letters, for the reciters: «مUسE» → «مُوسَ۪ا». `gem` lists the
+    positions of doubled consonants (the phonemizer's gem row), shown with a shadda."""
     out = []
     for i, ch in enumerate(sounds):
         nxt = sounds[i + 1] if i + 1 < len(sounds) else ""
-        if ch in SHORT_MARK:
+        if i in gem and ch not in SHORT_MARK and ch not in LONG_LETTER:
+            out.append(ch + SHADDA)
+            if nxt not in SHORT_MARK and nxt not in LONG_LETTER:
+                out.append(SUKUN)
+        elif ch in SHORT_MARK:
             out.append(SHORT_MARK[ch])
         elif ch in LONG_LETTER:
             out.append(LONG_LETTER[ch])
@@ -59,7 +67,7 @@ def main(warsh_path, rules_path, out_path):
                 words.append(f"""
       <div class="word" data-id="{wid}">
         <div class="text">{html.escape(d["word"])}</div>
-        <div class="said">{html.escape(readable(d["sounds"]))}</div>
+        <div class="said">{html.escape(readable(d["sounds"], d["gem"]))}</div>
         <div class="code" dir="ltr">{html.escape(d["sounds"])}</div>
         <div class="rules">{tags}</div>
         <div class="verdict">
@@ -106,7 +114,7 @@ TEMPLATE = """<!DOCTYPE html>
 <div class="note">
   <p>هذه <b>مسودة</b> كتبها برنامج: لكل كلمة نطقٌ مقترح والقواعد التي طُبّقت. المرجع في الحكم هو أنتم.</p>
   <p>لكل كلمة: <b>صحيح</b>، أو <b>خطأ</b> (واكتبوا الصواب في الملاحظة)، أو <b>وجه آخر</b> (النطق صحيح ويُقرأ أيضًا بوجه آخر تذكرونه).</p>
-  <p>الرموز: <b>۪</b> تحت الحرف = إمالة أو تقليل؛ <b>ٴ</b> = همزة مسهّلة؛ <b>ں</b> = نون مخفاة. الشدة لا تظهر في سطر النطق.</p>
+  <p>الرموز: <b>۪</b> تحت الحرف = إمالة أو تقليل؛ <b>ٴ</b> = همزة مسهّلة؛ <b>ں</b> = نون مخفاة. </p>
   <p>تبقى إجاباتكم على هذا الجهاز فقط، حتى تضغطوا «نسخ إجاباتي» وترسلوها بأنفسكم. لا يُرسَل شيء تلقائيًا.</p>
 </div>
 {{BODY}}

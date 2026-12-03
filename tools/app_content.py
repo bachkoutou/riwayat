@@ -169,7 +169,7 @@ def build(texts, rules, version):
         ayahs = []
         for a in range(a0, a1 + 1):
             detail = ayah_detail(texts["warsh"][(s, a)].words, mushaf="warsh")
-            words = [{"id": f"{s}:{a}:{w}", "text": d["word"], "said": readable(d["sounds"]), "code": d["sounds"],
+            words = [{"id": f"{s}:{a}:{w}", "text": d["word"], "said": readable(d["sounds"], d["gem"]), "code": d["sounds"],
                       "rules": list(d["rules"])} for w, d in enumerate(detail, start=1)]
             audio = []
             for rid, rname, folder, numbering in RECITERS:
