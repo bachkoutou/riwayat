@@ -90,4 +90,4 @@ For the Qalun check screen (docs/specs/2026-12-03-qalun-in-the-app.md §2, item 
 |---|---|---|---|
 | Amiri Quran (copied from Tilawati's `site/fonts`) | The Quran font of the project page and the logo's «ر» | SIL Open Font License (`site/fonts/OFL-Amiri-Quran.txt`) | `site/` |
 | IBM Plex Sans Arabic (copied from Tilawati's `site/fonts`) | The page's text font | SIL Open Font License (`site/fonts/OFL-IBM-Plex-Sans-Arabic.txt`) | `site/` |
-
+| KFGQPC Warsh and Qalun fonts (`warsh/font/warsh.10.woff2` 90,700 bytes, `qaloon/font/qaloon.10.woff2` 91,112 bytes, from `github.com/thetruetruth/quran-data-kfgqpc` at commit 281dbbe, the same as the text) | The mushaf text of each riwayah in the review app, as in the printed Madinah mushaf | **None stated** (same as the text). Downloaded with the user's yes, 2026-12-03 | `data/raw/kfgqpc/fonts/` (git-ignored), copied by `tools/app_content.py` to the app's content: shown only behind the login, never on the public page or in git. They lack ٴ, ں (our green line) and ٱ, ۚ (Hafs): those keep the system font |

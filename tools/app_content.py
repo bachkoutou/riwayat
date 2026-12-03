@@ -287,6 +287,19 @@ def content_version(root):
     return head + ("+changes" if dirty else "")
 
 
+def copy_fonts(fonts_dir, root_dir):
+    """Each riwayah's KFGQPC font (data/raw/kfgqpc/fonts/<riwayah>.10.woff2, docs/sources.md) next to its content,
+    as quran.woff2: served only behind the app's login, never in git. Returns the riwayat that got one."""
+    done = []
+    for riwayah in ("warsh", "qaloon"):
+        src = os.path.join(fonts_dir, f"{riwayah}.10.woff2")
+        if os.path.exists(src):
+            os.makedirs(os.path.join(root_dir, riwayah), exist_ok=True)
+            shutil.copyfile(src, os.path.join(root_dir, riwayah, "quran.woff2"))
+            done.append(riwayah)
+    return done
+
+
 def main(hafs_path, warsh_path, qaloon_path, rules_path, audio_dir, out_dir):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     texts = {"hafs": load_kfgqpc(hafs_path), "warsh": load_kfgqpc(warsh_path), "qaloon": load_kfgqpc(qaloon_path)}
@@ -314,7 +327,8 @@ def main(hafs_path, warsh_path, qaloon_path, rules_path, audio_dir, out_dir):
                         os.makedirs(os.path.dirname(dest), exist_ok=True)
                         shutil.copyfile(os.path.join(audio_dir, folder, os.path.basename(path)), dest)
                         copied += 1
-    print(f"content {version} -> {root_dir}/warsh, {root_dir}/qaloon ({copied} audio files copied)")
+    fonts = copy_fonts(os.path.join(os.path.dirname(warsh_path), "fonts"), root_dir)
+    print(f"content {version} -> {root_dir}/warsh, {root_dir}/qaloon ({copied} audio files copied; fonts: {', '.join(fonts) or 'none'})")
 
 
 if __name__ == "__main__":

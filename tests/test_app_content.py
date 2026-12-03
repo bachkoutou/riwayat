@@ -204,5 +204,27 @@ class Content(unittest.TestCase):
         self.assertGreaterEqual(len(qs), 6)
 
 
+class Fonts(unittest.TestCase):
+    """The KFGQPC font of each riwayah goes next to its content, as quran.woff2 (behind the app's login, not in git)."""
+    def test_each_riwayah_gets_its_own_font(self):
+        import tempfile
+        from tools.app_content import copy_fonts
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as out:
+            for name, data in (("warsh.10.woff2", b"W"), ("qaloon.10.woff2", b"Q")):
+                with open(os.path.join(src, name), "wb") as f:
+                    f.write(data)
+            self.assertEqual(copy_fonts(src, out), ["warsh", "qaloon"])
+            with open(os.path.join(out, "warsh", "quran.woff2"), "rb") as f:
+                self.assertEqual(f.read(), b"W")
+            with open(os.path.join(out, "qaloon", "quran.woff2"), "rb") as f:
+                self.assertEqual(f.read(), b"Q")
+
+    def test_no_font_downloaded_nothing_copied(self):
+        import tempfile
+        from tools.app_content import copy_fonts
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as out:
+            self.assertEqual(copy_fonts(os.path.join(src, "none"), out), [])
+
+
 if __name__ == "__main__":
     unittest.main()

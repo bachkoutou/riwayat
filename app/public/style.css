@@ -1,5 +1,10 @@
 /* The project page's look (site/index.html): paper, green, IBM Plex Sans Arabic for the interface. Quran words keep
    the system's Arabic font: Amiri Quran lacks marks the Warsh text and the green line use (ٴ ٞ ے). */
+/* The mushaf text in the King Fahd Complex's font for its riwayah (docs/sources.md): copied by tools/app_content.py
+   next to the content, behind the login. The green line and Hafs forms keep --quran: the KFGQPC Warsh and Qalun fonts
+   lack ٴ and ں (green line) and ٱ, ۚ (Hafs). */
+@font-face { font-family: "KFGQPC Warsh"; font-display: swap; src: url(/content/warsh/quran.woff2) format("woff2"); }
+@font-face { font-family: "KFGQPC Qaloon"; font-display: swap; src: url(/content/qaloon/quran.woff2) format("woff2"); }
 @font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-sans-arabic-400.ttf) format("truetype"); }
 @font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(/fonts/ibm-plex-sans-arabic-700.ttf) format("truetype"); }
 :root { --ink: #1f2a24; --muted: #6b6150; --line: #e6dcc4; --bg: #f7f1e3; --card: #fffdf7; --green: #0b5d3b;
@@ -175,3 +180,11 @@ button.wide { display: inline-flex; justify-content: center; align-items: center
 #install .small-btn { margin-top: .3rem; }
 .done-rec audio { width: 100%; margin: .5rem 0 .2rem; }
 .done-rec b { color: var(--deep); }
+
+/* The mushaf text: this riwayah's KFGQPC font */
+:root { --mushaf: var(--quran); }
+body[data-riw="warsh"] { --mushaf: "KFGQPC Warsh", system-ui, "Geeza Pro", sans-serif; }
+body[data-riw="qaloon"] { --mushaf: "KFGQPC Qaloon", system-ui, "Geeza Pro", sans-serif; }
+.mushaf, .word .text, .chip .t, .sheet-head .t, .fromto { font-family: var(--mushaf); }
+.rtable td.w .t.kf-warsh { font-family: "KFGQPC Warsh", var(--quran); }
+.rtable td.w .t.kf-qaloon { font-family: "KFGQPC Qaloon", var(--quran); }

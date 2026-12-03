@@ -244,6 +244,7 @@ function riwayahChoice() {
 }
 function setRiwayah(r) {
   riw = r;
+  document.body.dataset.riw = r; // the mushaf text in this riwayah's KFGQPC font (style.css)
   localStorage.setItem("riwayat-current", r);
   document.title = $("#top .home span").textContent = `مراجعة رواية ${RIWAYAT[r]}`;
 }
@@ -457,7 +458,7 @@ async function riwayatView(n) {
       const chosen = cur?.forms?.[k]?.riwayat || f.from;
       return `<tr class="${k === 0 ? "first" : ""}" data-d="${d.id}" data-k="${k}">
         <td class="w">${k === 0 ? `<span class="pos">${esc(d.warsh)}${cur ? " ✓" : ""}</span>` : ""}
-          <span class="t">${esc(f.texts.warsh || f.texts.hafs || f.texts.qaloon)}</span><span class="s">${esc(f.said)}</span></td>
+          <span class="t${f.texts.warsh ? " kf-warsh" : f.texts.hafs ? "" : " kf-qaloon"}">${esc(f.texts.warsh || f.texts.hafs || f.texts.qaloon)}</span><span class="s">${esc(f.said)}</span></td>
         ${R.map((r) => `<td class="cell${chosen.includes(r) ? " on" : ""}" data-r="${r}">${chosen.includes(r) ? "✓" : ""}</td>`).join("")}</tr>`;
     }).join("");
   }).join("");
@@ -481,7 +482,9 @@ async function riwayatView(n) {
 // Job 3: the list of scripts, then one script.
 const KIND = { correct: "قراءة صحيحة", riwayah: "مع كلمات مغيّرة عمدًا" };
 // «من الٓمٓ ﴿١﴾ إلى أُولَٰٓئِكَ عَلَيٰ هُدٗي ﴿٥﴾»: where a passage starts and ends, by the first words of its first and last ayah.
-const opening = (a) => `${esc(a.words.slice(0, 3).map((w) => w.text).join(" "))}${a.words.length > 3 ? "…" : ""} ﴿${AR(a.id.split(":")[1])}﴾`;
+// The KFGQPC fonts draw an Arabic number as the ayah's rosette: no brackets around it.
+const ayahNo = (a) => `<span class="ayah-no">${AR(a.id.split(":")[1])}</span>`;
+const opening = (a) => `${esc(a.words.slice(0, 3).map((w) => w.text).join(" "))}${a.words.length > 3 ? "…" : ""} ${ayahNo(a)}`;
 const fromTo = (ayahs) => `<p class="fromto">من «${opening(ayahs[0])}» إلى «${opening(ayahs[ayahs.length - 1])}»</p>`;
 async function recordList() {
   const scripts = await load("scripts");
@@ -510,7 +513,7 @@ async function recordView(id) {
   const text = s.passage.ayahs.map((a) => {
     const skip = at[a.id] && (at[a.id].type === "skip_ayah" || at[a.id].type === "stop_early");
     const words = a.words.map((w) => at[w.id] ? `<span class="mark">${esc(w.text)}</span>` : esc(w.text)).join(" ");
-    return `<span class="${skip ? "mark skip" : ""}">${words}</span> ﴿${AR(a.id.split(":")[1])}﴾`;
+    return `<span class="${skip ? "mark skip" : ""}">${words}</span> ${ayahNo(a)}`;
   }).join(" ");
   const done = recorded(s.id);
   view.innerHTML = `<p><a class="back" href="#/record">القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>${fromTo(s.passage.ayahs)}
