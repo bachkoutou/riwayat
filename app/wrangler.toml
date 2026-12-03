@@ -3,6 +3,7 @@ name = "riwayat-app"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
+preview_urls = false
 
 # Every request goes through the Worker first, so the app's files and content are behind the Access login too.
 [assets]
@@ -17,7 +18,7 @@ enabled = false
 [[d1_databases]]
 binding = "DB"
 database_name = "riwayat"
-database_id = "to-be-created-at-deployment"
+database_id = "8fc39892-4bb1-46ff-b55a-6c4c9a87103f"
 migrations_dir = "migrations"
 
 [[r2_buckets]]

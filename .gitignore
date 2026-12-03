@@ -12,3 +12,6 @@ app/.wrangler/
 app/public/content/
 data/app/
 app/.dev.vars
+app/.env
+app/.npm-cache/
+app/.wrangler-home/
