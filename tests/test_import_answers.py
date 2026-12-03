@@ -50,6 +50,18 @@ class Report(unittest.TestCase):
         self.assertIn("نعم دائمًا", self.md)
         self.assertIn("1:1-7/correct: 1", self.md)
 
+    def test_qalun_answers_stay_out_of_the_warsh_report_and_get_their_own(self):
+        export = {**EXPORT, "answers": EXPORT["answers"] + [
+            {"person_id": 2, "job": "check", "item": "qaloon/1:1:1", "value": "wrong", "note": "قالون", "content_version": "v2", "id": 7}],
+            "recordings": EXPORT["recordings"] + [{"person_id": 2, "kind": "test", "item": "qaloon/1:1-7/correct"}]}
+        warsh = report(export, CONTENT)
+        self.assertIn("صحيح 1 · خطأ 1 · وجه آخر 0", warsh)
+        self.assertNotIn("قالون", warsh.split("# نسبة الأوجه")[0])
+        self.assertNotIn("qaloon/", warsh)
+        qaloon = report(export, CONTENT, riwayah="qaloon")
+        self.assertIn("خطأ: مشارك 2: قالون", qaloon)
+        self.assertIn("1:1-7/correct: 1", qaloon)
+
 
 if __name__ == "__main__":
     unittest.main()

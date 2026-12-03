@@ -1,6 +1,7 @@
 """Turn an export of the correction app into a report: per rule and per word, what each person said.
 
-Usage: python3 -I tools/import_answers.py EXPORT_JSON CONTENT_DIR OUT_MD
+Usage: python3 -I tools/import_answers.py EXPORT_JSON CONTENT_DIR OUT_MD [warsh|qaloon]
+CONTENT_DIR is the riwayah's folder (app/public/content/warsh or .../qaloon).
 
 The export comes from the app's admin page («تنزيل كل الإجابات»); keep it and the report in data/app/ (git-ignored):
 they hold the reciters' answers. The report names people by the name they chose (never their email), or "مشارك N".
@@ -16,16 +17,30 @@ VERDICT = {"ok": "صحيح", "wrong": "خطأ", "also": "وجه آخر"}
 RIWAYAT = {"hafs": "حفص", "warsh": "ورش", "qaloon": "قالون"}
 
 
-def latest(answers, job):
-    """{(person, item): answer}, the last answer of each person to each item."""
+OTHER = ("qaloon/",)  # item prefixes of riwayat other than Warsh (docs/specs/2026-12-03-qalun-in-the-app.md)
+
+
+def own(item, riwayah):
+    """The item's id within this riwayah's content, or None if it belongs to another riwayah."""
+    if riwayah == "warsh":
+        return None if item.startswith(OTHER) else item
+    prefix = f"{riwayah}/"
+    return item[len(prefix):] if item.startswith(prefix) else None
+
+
+def latest(answers, job, riwayah=None):
+    """{(person, item): answer}, the last answer of each person to each item (of this riwayah, if given)."""
     out = {}
     for a in sorted(answers, key=lambda a: a["id"]):
-        if a["job"] == job:
-            out[(a["person_id"], a["item"])] = a
+        if a["job"] != job:
+            continue
+        item = a["item"] if riwayah is None else own(a["item"], riwayah)
+        if item is not None:
+            out[(a["person_id"], item)] = a
     return out
 
 
-def report(export, content):
+def report(export, content, riwayah="warsh"):
     names = {p["id"]: p["name"] or f"مشارك {p['id']}" for p in export["people"]}
     version = content["ayahs"]["version"]
     rules = content["rules"]["rules"]
@@ -34,8 +49,9 @@ def report(export, content):
         old = f" (أُجيب على نسخة {a['content_version']})" if a["content_version"] != version else ""
         return f"{VERDICT.get(a['value'], a['value'])}: {names.get(a['person_id'], '?')}" + (f": {text}" if text else "") + old
 
-    lines = [f"# إجابات المراجعين (المحتوى الحالي: {version})", ""]
-    checks = latest(export["answers"], "check")
+    name = {"warsh": "ورش", "qaloon": "قالون"}[riwayah]
+    lines = [f"# إجابات المراجعين، رواية {name} (المحتوى الحالي: {version})", ""]
+    checks = latest(export["answers"], "check", riwayah)
     by_word = defaultdict(list)
     for (_, item), a in checks.items():
         by_word[item].append(a)
@@ -74,30 +90,37 @@ def report(export, content):
     lines += ["# الأسئلة", ""]
     qtext = {q["id"]: q["text"] for q in content["questions"]["items"]}
     for (pid, item), a in sorted(latest(export["answers"], "question").items(), key=lambda x: x[0][1]):
+        if item not in qtext:
+            continue  # the other riwayah's questions
         v = "، ".join(a["value"]) if isinstance(a["value"], list) else a["value"]
         lines.append(f"- {qtext.get(item, item)} — {names.get(pid, '?')}: {v}" + (f" ({a['note']})" if a["note"] else ""))
     lines.append("")
 
     lines += ["# تسجيلات الاختبار", ""]
-    recs = Counter(r["item"] for r in export["recordings"] if r["kind"] == "test")
+    recs = Counter(i for r in export["recordings"] if r["kind"] == "test" and (i := own(r["item"], riwayah)) is not None)
     lines += [f"- {item}: {n}" for item, n in sorted(recs.items())]
-    asked = latest(export["answers"], "record")
+    asked = latest(export["answers"], "record", riwayah)
     differed = [a for a in asked.values() if isinstance(a["value"], dict) and a["value"].get("as_asked") is False]
     lines += [f"- اختلف عن المطلوب: {a['item']}, {names.get(a['person_id'], '?')}: {a['note']}" for a in differed]
     return "\n".join(lines) + "\n"
 
 
-def main(export_path, content_dir, out_path):
+def main(export_path, content_dir, out_path, riwayah="warsh"):
     with open(export_path, encoding="utf-8") as f:
         export = json.load(f)
     content = {}
     for name in ("ayahs", "rules", "differences", "questions"):
-        with open(os.path.join(content_dir, f"{name}.json"), encoding="utf-8") as f:
+        path = os.path.join(content_dir, f"{name}.json")
+        empty = {"ayahs": {"version": "-", "sections": []}, "rules": {"rules": {}}}.get(name)
+        if not os.path.exists(path) and empty is not None:  # Qalun, before its words exist
+            content[name] = empty
+            continue
+        with open(path, encoding="utf-8") as f:
             content[name] = json.load(f)
     with open(out_path, "w", encoding="utf-8") as f:
-        f.write(report(export, content))
+        f.write(report(export, content, riwayah))
     print("wrote", out_path)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

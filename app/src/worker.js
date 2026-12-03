@@ -8,6 +8,7 @@ const KINDS = new Set(["test", "voice"]);
 const AUDIO = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/wav": "wav" };
 const MAX_AUDIO = 20 * 1024 * 1024; // ≈ 10 minutes of AAC at 256 kbps
 const MAX_BATCH = 200;
+const RIWAYAT = ["warsh", "qaloon"]; // the riwayat a person may work on (spec: Qalun in the app)
 const MAX_BYTES_PER_PERSON = 500 * 1024 * 1024; // the ceiling per person (≈ 8 to 25 hours of recitation)
 
 class HttpError extends Error {
@@ -95,6 +96,7 @@ async function api(request, env, email, url) {
     const out = { email, admin, consent: null, consentVersion: CONSENT_VERSION };
     if (me && consent) {
       out.name = me.name;
+      out.riwayat = me.riwayat.split(",");
       out.consent = { version: consent.version, training: !!consent.training, publish: !!consent.publish, credit: !!consent.credit, at: consent.created_at };
     }
     return json(out);
@@ -127,6 +129,15 @@ async function api(request, env, email, url) {
   }
 
   if (!me || !consent) throw new HttpError(403, "consent first");
+
+  if (path === "/api/riwayat" && method === "POST") {
+    const r = (await readJson(request)).riwayat;
+    if (!Array.isArray(r) || !r.length || new Set(r).size !== r.length || !r.every((x) => RIWAYAT.includes(x))) {
+      throw new HttpError(400, "bad riwayat");
+    }
+    await env.DB.prepare("UPDATE people SET riwayat = ? WHERE id = ?").bind(RIWAYAT.filter((x) => r.includes(x)).join(","), me.id).run();
+    return json({ ok: true });
+  }
 
   if (path === "/api/answers" && method === "POST") {
     const items = (await readJson(request)).items;
@@ -212,7 +223,7 @@ async function api(request, env, email, url) {
 async function adminApi(request, env, admin, path, method) {
   if (!admin) throw new HttpError(403, "admins only");
   if (path === "/api/admin/progress" && method === "GET") {
-    const people = (await env.DB.prepare("SELECT id, email, name, created_at FROM people ORDER BY id").all()).results;
+    const people = (await env.DB.prepare("SELECT id, email, name, riwayat, created_at FROM people ORDER BY id").all()).results;
     const counts = (await env.DB.prepare(`SELECT person_id, job, COUNT(DISTINCT item) AS n FROM answers GROUP BY person_id, job`).all()).results;
     const recs = (await env.DB.prepare("SELECT person_id, COUNT(*) AS n FROM recordings GROUP BY person_id").all()).results;
     for (const p of people) {
@@ -223,7 +234,7 @@ async function adminApi(request, env, admin, path, method) {
     return json({ people });
   }
   if (path === "/api/admin/export" && method === "GET") {
-    const people = (await env.DB.prepare("SELECT id, email, name, created_at FROM people ORDER BY id").all()).results;
+    const people = (await env.DB.prepare("SELECT id, email, name, riwayat, created_at FROM people ORDER BY id").all()).results;
     for (const p of people) p.consent = await latestConsent(env, p.id);
     const answers = (await env.DB.prepare("SELECT * FROM answers ORDER BY id").all()).results.map(parseValue);
     const recordings = (await env.DB.prepare("SELECT * FROM recordings ORDER BY id").all()).results;

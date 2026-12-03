@@ -70,6 +70,27 @@ describe("the Access login", () => {
   });
 });
 
+describe("the riwayah a person works on", () => {
+  test("Warsh by default; the person may choose Qalun, or both; anything else is refused", async () => {
+    await consent();
+    assert.deepEqual((await call("/api/me")).json.riwayat, ["warsh"]);
+    const set = (riwayat) => call("/api/riwayat", { method: "POST", body: { riwayat } });
+    assert.equal((await set(["qaloon"])).status, 200);
+    assert.deepEqual((await call("/api/me")).json.riwayat, ["qaloon"]);
+    assert.equal((await set(["warsh", "qaloon"])).status, 200);
+    assert.deepEqual((await call("/api/me")).json.riwayat, ["warsh", "qaloon"]);
+    for (const bad of [[], ["hafs"], "warsh", ["warsh", "warsh"]]) assert.equal((await set(bad)).status, 400, JSON.stringify(bad));
+  });
+
+  test("choosing needs consent first; the admin sees each person's riwayat", async () => {
+    assert.equal((await call("/api/riwayat", { method: "POST", body: { riwayat: ["qaloon"] } })).status, 403);
+    await consent();
+    await call("/api/riwayat", { method: "POST", body: { riwayat: ["qaloon"] } });
+    const p = (await call("/api/admin/progress", { email: "admin@example.org" })).json.people;
+    assert.equal(p[0].riwayat, "qaloon");
+  });
+});
+
 describe("consent", () => {
   test("before consent, nothing is stored about the person", async () => {
     const r = await call("/api/me");

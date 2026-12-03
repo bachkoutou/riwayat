@@ -1,12 +1,20 @@
 // Stand-ins for Cloudflare's D1 (on Node's own SQLite) and R2 (a map), and an Access login signed with a test key.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 export function fakeD1(path = ":memory:") {
   const db = new DatabaseSync(path);
   db.exec("PRAGMA foreign_keys = ON;");
-  const fresh = !db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'people'").get();
-  if (fresh) db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  // Apply the migrations not applied yet, in order, as wrangler does (its table name, so a kept dev database upgrades).
+  db.exec("CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY)");
+  const dir = new URL("../migrations/", import.meta.url);
+  const known = !!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'people'").get();
+  if (known && !db.prepare("SELECT 1 FROM d1_migrations").get()) db.prepare("INSERT INTO d1_migrations VALUES ('0001_init.sql')").run();
+  for (const name of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    if (db.prepare("SELECT 1 FROM d1_migrations WHERE name = ?").get(name)) continue;
+    db.exec(readFileSync(new URL(name, dir), "utf8"));
+    db.prepare("INSERT INTO d1_migrations VALUES (?)").run(name);
+  }
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,

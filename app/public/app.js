@@ -6,6 +6,12 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const uid = () => crypto.randomUUID();
 const RIWAYAT = { hafs: "حفص", warsh: "ورش", qaloon: "قالون" };
 const VERDICT = { ok: "صحيح", wrong: "خطأ", also: "وجه آخر" };
+// The riwayah the person is working on (docs/specs/2026-12-03-qalun-in-the-app.md). Warsh items keep their ids;
+// the same word or passage in Qalun is "qaloon/<id>", so the answers never mix. The differences table and the
+// questions (ids of their own) are not prefixed.
+let riw = "warsh";
+const SCOPED = new Set(["check", "record", "voice", "test"]);
+const key = (job, item) => (riw !== "warsh" && SCOPED.has(job) ? `${riw}/${item}` : item);
 
 // ------------------------------------------------------------------------------------------- server and content
 
@@ -25,9 +31,14 @@ async function api(path, opts = {}) {
 
 const content = {};
 async function load(name) {
-  if (!content[name]) content[name] = await (await fetch(`/content/${name}.json`)).json();
-  return content[name];
+  const k = `${riw}/${name}`;
+  if (!(k in content)) {
+    const res = await fetch(`/content/${k}.json`);
+    content[k] = res.ok ? await res.json() : null; // not made yet for this riwayah (Qalun, while its rules are drafted)
+  }
+  return content[k];
 }
+const contentVersion = () => content[`${riw}/ayahs`]?.version || content[`${riw}/questions`]?.version || "";
 
 // ---------------------------------------------------------------- answers: saved on the phone first, then sent
 
@@ -37,14 +48,14 @@ let mine = JSON.parse(localStorage.getItem(MKEY) || "{}"); // "job|item" -> late
 const keep = () => { localStorage.setItem(QKEY, JSON.stringify(queue)); localStorage.setItem(MKEY, JSON.stringify(mine)); netState(); };
 
 function answer(job, item, value, note = "", extra = {}) {
-  const a = { client_id: uid(), job, item, value, note, content_version: content.ayahs?.version || "", ...extra };
-  mine[`${job}|${item}`] = a;
+  const a = { client_id: uid(), job, item: key(job, item), value, note, content_version: contentVersion(), ...extra };
+  mine[`${job}|${a.item}`] = a;
   queue.push(a);
   keep();
   flush();
   return a;
 }
-const latest = (job, item) => mine[`${job}|${item}`];
+const latest = (job, item) => mine[`${job}|${key(job, item)}`];
 
 let flushing = false;
 async function flush() {
@@ -148,7 +159,7 @@ function recorder(el, onDone) {
 }
 
 async function uploadRecording(blob, duration, kind, item, clientId) {
-  const q = new URLSearchParams({ kind, item, client_id: clientId, duration: duration.toFixed(1), content_version: content.ayahs?.version || "" });
+  const q = new URLSearchParams({ kind, item: key(kind, item), client_id: clientId, duration: duration.toFixed(1), content_version: contentVersion() });
   const res = await api(`/api/recordings?${q}`, { method: "POST", body: blob, headers: { "Content-Type": blob.type || "audio/webm" } });
   return res.id;
 }
@@ -156,7 +167,7 @@ async function uploadRecording(blob, duration, kind, item, clientId) {
 // ------------------------------------------------------------------------------------------------------ views
 
 // How to read the app: shown on the home page (open on the first visits) and linked from each job.
-const GUIDE = `
+const GUIDE = () => `
 <details class="card guide" id="guide">
   <summary><b>طريقة المراجعة: اقرؤوا هذا أولًا</b></summary>
   <ul>
@@ -168,14 +179,14 @@ const GUIDE = `
     <li>الابتداء بكلمة من وسط الآية، والوصل بين آيتين، لا يعرفهما البرنامج بعد: لا تحكموا عليهما هنا.</li>
     <li><b>العلامات في السطر الأخضر:</b> ّ شدّة · ٓ مدّ أطول من حركتين (ويُذكر تحت الكلمة نوعه ومقداره) · ۪ تحت الحرف
       إمالة أو تقليل · ٴ همزة مسهّلة · ں نون مخفاة.</li>
-    <li><b>مقادير المدود</b> المكتوبة مسودةٌ على طريق الأزرق: إن كان المقدار عندكم غير ذلك، أو تقبلون مقادير أخرى، فاختاروا
+    <li><b>مقادير المدود</b> المكتوبة مسودةٌ على ${riw === "warsh" ? "طريق الأزرق" : "طريق أبي نشيط"}: إن كان المقدار عندكم غير ذلك، أو تقبلون مقادير أخرى، فاختاروا
       «وجه آخر» واكتبوا ذلك.</li>
     <li><b>كل كلمة صحيحة ما لم تعلّموها.</b> اضغطوا على الكلمة: <b>خطأ</b> (واكتبوا الصواب، أو سجّلوه بأصواتكم)، أو
       <b>وجه آخر</b> (النطق صحيح، ويُقرأ أيضًا بوجه آخر تذكرونه). ثم «الآية صحيحة إلا ما علّمته» للانتقال إلى الآية التالية.</li>
     <li><b>العلامات الملوّنة تحت الكلمات</b> (خف، دغ، نق، مد…) تدل على القواعد التي طبّقها البرنامج، وشرحها في أسفل الصفحة.
       فإن كان النطق صحيحًا فلا حاجة إلى تعليمه.</li>
     <li><b>عند التلاوة والتسجيل:</b> يُستحب أن تكونوا على وضوء، مستقبلين القبلة إن تيسّر، في مكان هادئ، والهاتف على بُعد شبر
-      تقريبًا. اقرؤوا بقراءتكم المعتادة على رواية ورش، بلا تكلّف.</li>
+      تقريبًا. اقرؤوا بقراءتكم المعتادة على رواية ${RIWAYAT[riw]}، بلا تكلّف.</li>
     <li>البرنامج مسودة، وأنتم المرجع: كل ملاحظة تصحّح قاعدة.</li>
   </ul>
 </details>`;
@@ -185,21 +196,22 @@ let me;
 
 async function home() {
   const [ayahs, diffs, scripts, questions] = await Promise.all(["ayahs", "differences", "scripts", "questions"].map(load));
-  const words = ayahs.sections.flatMap((s) => s.ayahs.flatMap((a) => a.words));
   const n = (job, ids) => ids.filter((id) => latest(job, id)).length;
+  const soon = `قريبًا: نُعِدّ نطق ${RIWAYAT[riw]}`;
   const jobs = [
-    ["#/check", "١. مراجعة الكلمات", "استمعوا للآية، وانظروا كيف ينطق البرنامج كل كلمة، وعلّموا ما فيه خطأ.",
+    !ayahs ? [null, "١. مراجعة الكلمات", soon, ""] : ["#/check", "١. مراجعة الكلمات", "استمعوا للآية، وانظروا كيف ينطق البرنامج كل كلمة، وعلّموا ما فيه خطأ.",
       `${AR(ayahs.sections.flatMap((s) => s.ayahs).filter((a) => ["done", "flagged"].includes(ayahState(a))).length)} من ${AR(ayahs.sections.flatMap((s) => s.ayahs).length)} آية`],
     ["#/riwayat/" + (1 + Math.floor(Math.max(0, diffs.items.findIndex((d) => !latest("riwayat", String(d.id)))) / PER_PAGE)), "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
       `${AR(n("riwayat", diffs.items.map((d) => String(d.id))))} من ${AR(diffs.items.length)}`],
-    ["#/record", "٣. تسجيل تلاوات الاختبار", "اقرؤوا مقاطع قصيرة: صحيحة، ومع أخطاء مقصودة.",
+    !scripts ? [null, "٣. تسجيل تلاوات الاختبار", soon, ""] : ["#/record", "٣. تسجيل تلاوات الاختبار", "اقرؤوا مقاطع قصيرة: صحيحة، ومع كلمات مغيّرة عمدًا.",
       `${AR(n("record", scripts.items.map((s) => s.id)))} من ${AR(scripts.items.length)}`],
     ["#/questions", "٤. أسئلة", "قرارات لا يتخذها إلا أهل الرواية.",
       `${AR(n("question", questions.items.map((q) => q.id)))} من ${AR(questions.items.length)}`],
   ];
   view.innerHTML = `<h1>السلام عليكم${me.name ? " " + esc(me.name) : ""}</h1>
-    ${GUIDE}
-    <div class="jobs">${jobs.map(([href, t, d, c]) => `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
+    ${riwayahChoice()}
+    ${GUIDE()}
+    <div class="jobs">${jobs.map(([href, t, d, c]) => href === null ? `<div class="card muted"><b>${t}</b><br>${d}</div>` : `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
     ${me.admin ? `<p><a href="#/admin">صفحة الإدارة</a></p>` : ""}
     <h2>بياناتكم</h2>
     <p class="muted">التسجيل: ${me.consent.training ? "موافق" : "غير موافق"} · النشر: ${me.consent.publish ? "موافق" : "غير موافق"} ·
@@ -209,12 +221,40 @@ async function home() {
     <p class="muted" id="wmsg"></p>`;
   if (Object.keys(mine).length < 20 || localStorage.getItem("riwayat-guide-open") === "1") $("#guide").open = true;
   localStorage.removeItem("riwayat-guide-open");
+  view.querySelectorAll("[data-riw]").forEach((b) => b.onclick = () => { setRiwayah(b.dataset.riw); home(); });
+  $("#riwset")?.addEventListener("click", riwayahSettings);
   view.querySelectorAll("[data-w]").forEach((b) => b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent += ": اضغطوا مرة أخرى للتأكيد"; return; }
     await api("/api/withdraw", { method: "POST", body: { what: b.dataset.w } });
     if (b.dataset.w === "all") { localStorage.clear(); location.hash = "#/"; location.reload(); }
     else $("#wmsg").textContent = "حُذفت تسجيلاتكم.";
   });
+}
+
+// Which riwayah: a switch when the person works on both, and a link to change what they work on.
+function riwayahChoice() {
+  const both = me.riwayat.length > 1;
+  return `<div class="riw">${both ? me.riwayat.map((r) => `<button data-riw="${r}" class="${r === riw ? "primary" : ""}">${RIWAYAT[r]}</button>`).join("")
+    : `<span>تراجعون رواية <b>${RIWAYAT[riw]}</b></span>`} <a href="javascript:void 0" id="riwset">تغيير</a></div>`;
+}
+function setRiwayah(r) {
+  riw = r;
+  localStorage.setItem("riwayat-current", r);
+  document.title = $("#top .home").textContent = `مراجعة رواية ${RIWAYAT[r]}`;
+}
+function riwayahSettings() {
+  view.innerHTML = `<h1>الرواية التي تراجعونها</h1>
+    <p>${["warsh", "qaloon"].map((r) => `<label class="check"><input type="checkbox" value="${r}" ${me.riwayat.includes(r) ? "checked" : ""}> ${RIWAYAT[r]}</label>`).join("")}</p>
+    <p class="muted">إن اخترتم الروايتين ظهر في الصفحة الرئيسية زرّ للتنقّل بينهما، وتُحفظ إجابات كل رواية وحدها.</p>
+    <button class="primary" id="rsave">حفظ</button>`;
+  $("#rsave").onclick = async () => {
+    const chosen = [...view.querySelectorAll("input:checked")].map((c) => c.value);
+    if (!chosen.length) { toast("اختاروا رواية واحدة على الأقل"); return; }
+    await api("/api/riwayat", { method: "POST", body: { riwayat: chosen } });
+    me.riwayat = chosen;
+    setRiwayah(chosen.includes(riw) ? riw : chosen[0]);
+    location.hash = "#/"; home();
+  };
 }
 
 async function consentView() {
@@ -229,6 +269,7 @@ async function consentView() {
       version: me.consentVersion, training: f.training.checked, publish: f.publish.checked, credit: f.credit.checked, name: f.name.value.trim(),
     } });
     me = await api("/api/me");
+    me.riwayat ||= ["warsh"];
     location.hash = "#/";
   };
 }
@@ -309,8 +350,8 @@ async function checkView(id) {
     const r = a.audio[Number(b.dataset.play)];
     if (audio) audio.pause();
     let k = 0;
-    audio = new Audio(`/content/${r.files[0]}`);
-    audio.onended = () => { if (++k < r.files.length) { audio.src = `/content/${r.files[k]}`; audio.play(); } };
+    audio = new Audio(`/content/${riw}/${r.files[0]}`);
+    audio.onended = () => { if (++k < r.files.length) { audio.src = `/content/${riw}/${r.files[k]}`; audio.play(); } };
     audio.play();
     $("#covers").textContent = r.covers.length > 1 ? `هذا التسجيل يشمل الآيات ${r.covers.map((c) => AR(c.split(":")[1])).join(" و")}` : "";
   });
@@ -505,8 +546,8 @@ async function adminView() {
   const { people } = await api("/api/admin/progress");
   view.innerHTML = `<h1>الإدارة</h1>
     <p class="muted">لدعوة شخص: أضيفوا بريده في سياسة الدخول (Cloudflare Access). لا يظهر هنا إلا بعد موافقته.</p>
-    <table><tr><th>الاسم</th><th>البريد</th><th>الكلمات</th><th>الأوجه</th><th>الأسئلة</th><th>التسجيلات</th><th>الموافقات</th><th></th></tr>
-    ${people.map((p) => `<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.email)}</td><td>${AR(p.answers.check || 0)}</td><td>${AR(p.answers.riwayat || 0)}</td>
+    <table><tr><th>الاسم</th><th>البريد</th><th>الرواية</th><th>الكلمات</th><th>الأوجه</th><th>الأسئلة</th><th>التسجيلات</th><th>الموافقات</th><th></th></tr>
+    ${people.map((p) => `<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.email)}</td><td>${(p.riwayat || "warsh").split(",").map((r) => RIWAYAT[r]).join("، ")}</td><td>${AR(p.answers.check || 0)}</td><td>${AR(p.answers.riwayat || 0)}</td>
       <td>${AR(p.answers.question || 0)}</td><td>${AR(p.recordings)}</td>
       <td>${p.consent ? `${p.consent.training ? "تدريب" : "—"} / ${p.consent.publish ? "نشر" : "—"} / ${p.consent.credit ? "اسم" : "—"}` : ""}</td>
       <td><button class="danger" data-del="${p.id}">حذف بياناته</button></td></tr>`).join("")}</table>
@@ -532,6 +573,7 @@ async function route() {
   scrollTo(0, 0);
   try {
     if (!me.consent || me.consent.version !== me.consentVersion || page === "consent") return await consentView();
+    if ((page === "check" && !(await load("ayahs"))) || (page === "record" && !(await load("scripts")))) return await home();
     if (page === "check") return arg ? await checkView(arg) : await checkIndex();
     if (page === "riwayat") return await riwayatView(arg);
     if (page === "record") return arg ? await recordView(arg) : await recordList();
@@ -545,6 +587,9 @@ async function route() {
 
 (async () => {
   me = await api("/api/me");
+  me.riwayat ||= ["warsh"];
+  const saved = localStorage.getItem("riwayat-current");
+  setRiwayah(me.riwayat.includes(saved) ? saved : me.riwayat[0]);
   await load("ayahs");
   if (me.consent) { await syncMine(); flush(); }
   netState();

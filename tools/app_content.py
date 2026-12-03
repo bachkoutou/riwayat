@@ -53,6 +53,28 @@ QUESTIONS = [
      "choices": ["نعم", "بعضها لا يظهر", "لا"]},
 ]
 
+# Qalun (docs/specs/2026-12-03-qalun-in-the-app.md): the choices the KFGQPC Qalun text makes, and the other wajh, for
+# the Qalun reciter. Drafts.
+QUESTIONS_QALOON = [
+    {"id": "qaloon-munfasil", "kind": "choice", "multi": True,
+     "text": "المدّ المنفصل («بِمَا أُنزِلَ»): مصحف قالون يكتبه مقصورًا. ما المقادير التي يقبلها التطبيق؟",
+     "choices": ["حركتان (القصر)", "أربع حركات", "خمس حركات"]},
+    {"id": "qaloon-mim", "kind": "choice", "multi": True,
+     "text": "ميم الجمع قبل متحرك («عَلَيْهِمْ غَيْرِ»): مصحف قالون يكتبها ساكنة. ما الأوجه التي يقبلها التطبيق؟",
+     "choices": ["الإسكان", "الصلة (عَلَيْهِمُو)"]},
+    {"id": "qaloon-muttasil", "kind": "choice", "multi": True,
+     "text": "المدّ المتصل («السَّمَآءِ»): ما المقادير التي يقبلها التطبيق؟",
+     "choices": ["أربع حركات", "خمس حركات", "ست حركات"]},
+    {"id": "qaloon-two-hamzas-word", "kind": "text",
+     "text": "الهمزتان في كلمة («ءَأَنذَرْتَهُمْ»، «أَئِنَّكُمْ»): البرنامج يقرؤها بتسهيل الثانية مع إدخال ألف بينهما. هل هذا صحيح في كل المواضع؟ وما الأوجه الأخرى؟"},
+    {"id": "qaloon-two-hamzas-words", "kind": "text",
+     "text": "الهمزتان من كلمتين («جَآءَ أَحَدٌ»، «النِّسَآءِ إِلَّا»، «السُّوٓءِ إِلَّا»): ما يُفعل بالأولى في كل حالة (إسقاط، تسهيل، إبدال)؟"},
+    {"id": "qaloon-basmala", "kind": "choice", "multi": False,
+     "text": "هل تقرؤون البسملة بين كل سورتين (عدا براءة)؟", "choices": ["نعم دائمًا", "أحيانًا", "لا"]},
+    {"id": "qaloon-display", "kind": "choice", "multi": False,
+     "text": "هل تظهر علامات نص قالون على هاتفكم ظهورًا صحيحًا؟", "choices": ["نعم", "بعضها لا يظهر", "لا"]},
+]
+
 # The madd classes of the reference (phonemizer/reference.py) the reciters see, with the draft lengths of
 # tools/build_reference.py's PROFILE (al-Azraq; the reciters decide). A natural madd (two counts) isn't listed.
 MADD_SHOWN = {
@@ -225,6 +247,13 @@ def build(texts, rules, version):
     }
 
 
+def build_qaloon(warsh_docs, version):
+    """Qalun's documents. For now the differences table (shared) and Qalun's questions; its words, rules and passages
+    come once Qalun's rules are drafted in the phonemizer."""
+    return {"differences": {**warsh_docs["differences"], "version": version},
+            "questions": {"version": version, "items": QUESTIONS_QALOON}}
+
+
 def content_version(root):
     """The git commit the content was made from, with "+changes" if the working tree differs from it."""
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
@@ -238,11 +267,14 @@ def main(hafs_path, warsh_path, qaloon_path, rules_path, audio_dir, out_dir):
     texts = {"hafs": load_kfgqpc(hafs_path), "warsh": load_kfgqpc(warsh_path), "qaloon": load_kfgqpc(qaloon_path)}
     with open(rules_path, "rb") as f:
         rules = tomllib.load(f)["rules"]
-    docs = build(texts, rules, content_version(root))
-    os.makedirs(out_dir, exist_ok=True)
-    for name, doc in docs.items():
-        with open(os.path.join(out_dir, f"{name}.json"), "w", encoding="utf-8") as f:
-            json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    version = content_version(root)
+    docs = build(texts, rules, version)
+    root_dir, out_dir = out_dir, os.path.join(out_dir, "warsh")
+    for riwayah, ds in (("warsh", docs), ("qaloon", build_qaloon(docs, version))):
+        os.makedirs(os.path.join(root_dir, riwayah), exist_ok=True)
+        for name, doc in ds.items():
+            with open(os.path.join(root_dir, riwayah, f"{name}.json"), "w", encoding="utf-8") as f:
+                json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     copied = 0
     for sec in docs["ayahs"]["sections"]:
         for ayah in sec["ayahs"]:
@@ -254,7 +286,7 @@ def main(hafs_path, warsh_path, qaloon_path, rules_path, audio_dir, out_dir):
                         os.makedirs(os.path.dirname(dest), exist_ok=True)
                         shutil.copyfile(os.path.join(audio_dir, folder, os.path.basename(path)), dest)
                         copied += 1
-    print(f"content {docs['ayahs']['version']} -> {out_dir} ({copied} audio files copied)")
+    print(f"content {version} -> {root_dir}/warsh, {root_dir}/qaloon ({copied} audio files copied)")
 
 
 if __name__ == "__main__":

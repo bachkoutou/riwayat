@@ -4,7 +4,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from app_content import audio_map, build  # noqa: E402
+from app_content import audio_map, build, build_qaloon  # noqa: E402
 
 WARSH = os.path.join(ROOT, "data", "raw", "kfgqpc", "warshData_v10.json")
 HAFS = os.path.join(ROOT, "data", "raw", "kfgqpc", "hafsData_v18.json")
@@ -136,6 +136,18 @@ class Content(unittest.TestCase):
     def test_al_hamdu_is_not_a_hafs_form_to_read(self):
         sc = next(x for x in self.docs["scripts"]["items"] if x["id"] == "1:1-7/riwayah")
         self.assertEqual([m["at"] for m in sc["mistakes"] if m["type"] == "hafs_form"], ["1:3:1"])
+
+    def test_qalun_has_its_own_questions_and_the_same_differences(self):
+        q = build_qaloon(self.docs, "test-version")
+        self.assertEqual(sorted(q), ["differences", "questions"])  # words, rules, passages: once Qalun's rules exist
+        self.assertEqual(q["differences"]["items"], self.docs["differences"]["items"])
+        ids = [x["id"] for x in q["questions"]["items"]]
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertTrue(all(i.startswith("qaloon-") for i in ids), ids)
+        self.assertGreaterEqual(len(ids), 5)
+        for x in q["questions"]["items"]:
+            self.assertIn(x["kind"], ("choice", "text"))
+            self.assertNotIn("ورش", x["text"])
 
     def test_questions_are_numbered_and_in_arabic(self):
         qs = self.docs["questions"]["items"]
