@@ -167,8 +167,8 @@ const GUIDE = `
       إمالة أو تقليل · ٴ همزة مسهّلة · ں نون مخفاة.</li>
     <li><b>مقادير المدود</b> المكتوبة مسودةٌ على طريق الأزرق: إن كان المقدار عندكم غير ذلك، أو تقبلون مقادير أخرى، فاختاروا
       «وجه آخر» واكتبوا ذلك.</li>
-    <li><b>صحيح</b>: النطق كما تقرؤون. <b>خطأ</b>: اكتبوا الصواب في الملاحظة، أو سجّلوه بأصواتكم. <b>وجه آخر</b>: النطق
-      صحيح، ويُقرأ أيضًا بوجه آخر تذكرونه.</li>
+    <li><b>كل كلمة صحيحة ما لم تعلّموها.</b> اضغطوا على الكلمة: <b>خطأ</b> (واكتبوا الصواب، أو سجّلوه بأصواتكم)، أو
+      <b>وجه آخر</b> (النطق صحيح، ويُقرأ أيضًا بوجه آخر تذكرونه). ثم «الآية صحيحة إلا ما علّمته» للانتقال إلى الآية التالية.</li>
     <li><b>عند التلاوة والتسجيل:</b> يُستحب أن تكونوا على وضوء، مستقبلين القبلة إن تيسّر، في مكان هادئ، والهاتف على بُعد شبر
       تقريبًا. اقرؤوا بقراءتكم المعتادة على رواية ورش، بلا تكلّف.</li>
     <li>البرنامج مسودة، وأنتم المرجع: كل ملاحظة تصحّح قاعدة.</li>
@@ -229,35 +229,25 @@ async function consentView() {
   };
 }
 
-// Job 1: one ayah per screen.
-let onlyRules = localStorage.getItem("riwayat-only-rules") === "1";
+// Job 1: one ayah per screen, its words side by side (the text, and under it how the program says it). Every word
+// is correct unless flagged: tap a word to flag it; «الآية صحيحة…» saves the unflagged words as correct.
 async function checkView(id) {
   const [ayahs, rules] = await Promise.all([load("ayahs"), load("rules")]);
   const all = ayahs.sections.flatMap((s) => s.ayahs.map((a) => ({ ...a, name: s.name })));
   const i = Math.max(0, all.findIndex((a) => a.id === id));
-  const a = all[i];
-  const prev = all[i - 1], next = all[i + 1];
-  const cards = a.words.map((w) => {
-    if (onlyRules && !w.rules.length) return "";
-    const tags = w.rules.filter((r) => rules.rules[r]).map((r) => `<button class="rule" data-rule="${r}">${esc(rules.rules[r].name_ar)}</button>`).join("");
-    return `<div class="card word" data-id="${w.id}">
-      <div class="text">${esc(w.text)}</div><div class="said">${esc(w.said)}</div>${me.admin ? `<div class="code">${esc(w.code)}</div>` : ""}
-      ${w.madd?.length ? `<div class="madd">${w.madd.map((m) => `«${esc(m.at)}»: مدّ ${esc(m.kind)}، ${esc(m.counts)} (مسودة)`).join(" · ")}</div>` : ""}
-      <div>${tags}</div><div class="rule-box"></div>
-      <div class="verdict">${Object.entries(VERDICT).map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>
-      <div class="more" hidden><textarea placeholder="ملاحظة: ما الصواب؟ أو ما الوجه الآخر؟"></textarea>
-        <p class="muted">ويمكنكم تسجيل النطق الصحيح بأصواتكم:</p><div class="voice"></div></div>
-    </div>`;
-  }).join("");
+  const a = all[i], prev = all[i - 1], next = all[i + 1];
+  const state = (w) => latest("check", w.id)?.value;
+  const reviewed = a.words.every((w) => state(w));
+  const chips = a.words.map((w) => `<button class="chip" data-id="${w.id}">
+      <span class="t">${esc(w.text)}</span><span class="s">${esc(w.said)}</span></button>`).join("");
   view.innerHTML = `<div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
-    <p class="mushaf">${esc(a.words.map((w) => w.text).join(" "))}</p>
-    <div class="card"><div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
-      <div class="covers" id="covers"></div></div>
-    <label class="check"><input type="checkbox" id="only" ${onlyRules ? "checked" : ""}> الكلمات التي فيها قاعدة فقط</label>
-    <p class="muted">النطق الأخضر: الآية موصولة من أولها إلى آخرها. ّ شدّة · ٓ مدّ زائد · ۪ إمالة أو تقليل · ٴ همزة مسهّلة · ں نون مخفاة.</p>
-    ${guideLink}
-    ${cards || `<p class="muted">لا قاعدة في هذه الآية.</p>`}
-    <div class="nav">${next ? `<a href="#/check/${next.id}">الآية التالية ←</a>` : `<a href="#/">انتهت العيّنة: إلى الصفحة الرئيسية</a>`}</div>`;
+    <div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
+    <div class="covers" id="covers"></div>
+    <p class="muted small">كل كلمة صحيحة ما لم تعلّموها. اضغطوا على كلمة لتعليمها خطأً أو وجهًا آخر، أو لرؤية قواعدها. ${guideLink.replace(/<\/?p[^>]*>/g, "")}</p>
+    <div class="ayah-words">${chips}</div>
+    ${reviewed ? `<p class="muted small">✓ راجعتم هذه الآية.</p>` : ""}
+    <p><button class="primary wide" id="done">${next ? "الآية صحيحة إلا ما علّمته ← التالية" : "الآية صحيحة إلا ما علّمته ← انتهت العيّنة"}</button></p>
+    <div id="sheet" class="sheet" hidden></div>`;
 
   // The public recordings: a reciter's files are played one after the other.
   let audio = null;
@@ -270,49 +260,74 @@ async function checkView(id) {
     audio.play();
     $("#covers").textContent = r.covers.length > 1 ? `هذا التسجيل يشمل الآيات ${r.covers.map((c) => AR(c.split(":")[1])).join(" و")}` : "";
   });
-  $("#only").onchange = (e) => { onlyRules = e.target.checked; localStorage.setItem("riwayat-only-rules", onlyRules ? "1" : "0"); checkView(a.id); };
 
-  for (const card of view.querySelectorAll(".word")) {
-    const wid = card.dataset.id, more = $(".more", card), note = $("textarea", card);
-    const paint = () => {
-      const cur = latest("check", wid);
-      card.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === cur?.value));
-      card.classList.toggle("answered", !!cur);
-      more.hidden = !cur || cur.value === "ok";
-    };
-    const cur = latest("check", wid);
-    if (cur?.note) note.value = cur.note;
-    card.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
-      const prev = latest("check", wid);
-      answer("check", wid, b.dataset.v, note.value, prev?.voice_id ? { voice_id: prev.voice_id } : {});
+  const paint = () => view.querySelectorAll(".chip").forEach((c) => {
+    const v = latest("check", c.dataset.id)?.value;
+    c.classList.toggle("wrong", v === "wrong");
+    c.classList.toggle("also", v === "also");
+    c.classList.toggle("has-rule", !!a.words.find((w) => w.id === c.dataset.id)?.rules.length);
+  });
+  const sheet = $("#sheet");
+  let open = null;
+  const openSheet = (w) => {
+    open = w.id;
+    view.querySelectorAll(".chip").forEach((c) => c.classList.toggle("sel", c.dataset.id === w.id));
+    const cur = latest("check", w.id);
+    const tags = w.rules.filter((r) => rules.rules[r]).map((r) => `<button class="rule" data-rule="${r}">${esc(rules.rules[r].name_ar)}</button>`).join("");
+    sheet.innerHTML = `<div class="sheet-head"><span class="t">${esc(w.text)}</span> <span class="s">${esc(w.said)}</span>
+        <button class="close" data-a="close">✕</button></div>
+      ${w.madd?.length ? `<div class="madd">${w.madd.map((m) => `«${esc(m.at)}»: مدّ ${esc(m.kind)}، ${esc(m.counts)} (مسودة)`).join(" · ")}</div>` : ""}
+      ${tags ? `<div>${tags}</div><div class="rule-box"></div>` : ""}
+      ${me.admin ? `<div class="code">${esc(w.code)}</div>` : ""}
+      <div class="verdict"><button data-v="wrong" class="${cur?.value === "wrong" ? "on" : ""}">خطأ</button><button data-v="also" class="${cur?.value === "also" ? "on" : ""}">وجه آخر</button>
+        ${cur && cur.value !== "ok" ? `<button data-v="ok">إلغاء: صحيحة</button>` : ""}</div>
+      <textarea placeholder="ما الصواب؟ أو ما الوجه الآخر؟">${esc(cur?.value !== "ok" ? cur?.note || "" : "")}</textarea>
+      <div class="voice"></div>`;
+    sheet.hidden = false;
+    const note = $("textarea", sheet);
+    const extra = () => { const p = latest("check", w.id); return p?.voice_id ? { voice_id: p.voice_id } : {}; };
+    sheet.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
+      answer("check", w.id, b.dataset.v, b.dataset.v === "ok" ? "" : note.value, b.dataset.v === "ok" ? {} : extra());
       paint();
+      if (b.dataset.v === "ok") closeSheet(); else openSheet(w);
     });
     let t;
     note.oninput = () => {
       clearTimeout(t);
       t = setTimeout(() => {
-        const prev = latest("check", wid);
-        if (prev) answer("check", wid, prev.value, note.value, prev.voice_id ? { voice_id: prev.voice_id } : {});
+        const p = latest("check", w.id);
+        answer("check", w.id, p && p.value !== "ok" ? p.value : "wrong", note.value, extra());
+        paint();
       }, 800);
     };
-    card.querySelectorAll("[data-rule]").forEach((b) => b.onclick = () => {
-      const r = rules.rules[b.dataset.rule], box = $(".rule-box", card);
-      box.innerHTML = box.dataset.open === b.dataset.rule ? "" : `<div class="rule-text"><b>${esc(r.name_ar)}</b>: ${esc(r.what_ar)}
-        <span class="muted">(${r.status === "confirmed" ? "مؤكَّدة" : "مسودة"})</span></div>`;
-      box.dataset.open = box.dataset.open === b.dataset.rule ? "" : b.dataset.rule;
+    sheet.querySelectorAll("[data-rule]").forEach((b) => b.onclick = () => {
+      const r = rules.rules[b.dataset.rule], box = $(".rule-box", sheet);
+      const same = box.dataset.open === b.dataset.rule;
+      box.innerHTML = same ? "" : `<div class="rule-text"><b>${esc(r.name_ar)}</b>: ${esc(r.what_ar)} <span class="muted">(${r.status === "confirmed" ? "مؤكَّدة" : "مسودة"})</span></div>`;
+      box.dataset.open = same ? "" : b.dataset.rule;
     });
+    $("[data-a=close]", sheet).onclick = closeSheet;
     if (me.consent.training) {
-      recorder($(".voice", card), async (blob, dur) => {
-        const id = await uploadRecording(blob, dur, "voice", wid, uid());
-        const prev = latest("check", wid);
-        answer("check", wid, prev?.value || "also", note.value, { voice_id: id });
-        $(".voice", card).innerHTML = `<p class="muted">أُرسل التسجيل.</p>`;
+      recorder($(".voice", sheet), async (blob, dur) => {
+        const vid = await uploadRecording(blob, dur, "voice", w.id, uid());
+        const p = latest("check", w.id);
+        answer("check", w.id, p && p.value !== "ok" ? p.value : "also", note.value, { voice_id: vid });
+        paint();
+        $(".voice", sheet).innerHTML = `<p class="muted">أُرسل التسجيل.</p>`;
       });
-    } else {
-      $(".voice", card).innerHTML = `<p class="muted">التسجيل يحتاج موافقتكم على استعمال التسجيلات (الصفحة الرئيسية).</p>`;
+      $(".voice", sheet).insertAdjacentHTML("afterbegin", `<p class="muted small">أو سجّلوا النطق الصحيح بأصواتكم:</p>`);
     }
-    paint();
-  }
+  };
+  const closeSheet = () => { sheet.hidden = true; open = null; view.querySelectorAll(".chip").forEach((c) => c.classList.remove("sel")); };
+  view.querySelectorAll(".chip").forEach((c) => c.onclick = () => {
+    const w = a.words.find((x) => x.id === c.dataset.id);
+    if (open === w.id) closeSheet(); else openSheet(w);
+  });
+  $("#done").onclick = () => {
+    for (const w of a.words) if (!latest("check", w.id)) answer("check", w.id, "ok");
+    location.hash = next ? `#/check/${next.id}` : "#/";
+  };
+  paint();
 }
 
 // Job 2: one difference per screen.
