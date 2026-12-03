@@ -91,6 +91,39 @@ class Content(unittest.TestCase):
             for form in item["forms"]:
                 self.assertTrue(set(form["from"]) <= {"hafs", "warsh", "qaloon"})
 
+    def test_three_scripts_per_passage_correct_memorization_riwayah(self):
+        scripts = self.docs["scripts"]["items"]
+        kinds = {}
+        for sc in scripts:
+            kinds.setdefault(sc["passage"]["id"], set()).add(sc["kind"])
+        self.assertGreaterEqual(len(kinds), 6)
+        for p, k in kinds.items():
+            self.assertEqual(k, {"correct", "memorization", "riwayah"}, p)
+
+    def test_memorization_script_plans_one_of_each_mistake_inside_its_passage(self):
+        sc = next(x for x in self.docs["scripts"]["items"] if x["kind"] == "memorization")
+        self.assertEqual(sorted(m["type"] for m in sc["mistakes"]), ["repeat", "skip_ayah", "stop_early", "swap_word"])
+        ayahs = {a["id"] for a in sc["passage"]["ayahs"]}
+        for m in sc["mistakes"]:
+            self.assertIn(":".join(m["at"].split(":")[:2]), ayahs)
+            self.assertTrue(m["instruction"])
+
+    def test_riwayah_script_asks_for_hafs_forms_that_differ_from_warsh(self):
+        diffs = {d["warsh"]: d for d in self.docs["differences"]["items"]}
+        for sc in (x for x in self.docs["scripts"]["items"] if x["kind"] == "riwayah"):
+            self.assertTrue(1 <= len(sc["mistakes"]) <= 5)
+            for m in sc["mistakes"]:
+                self.assertEqual(m["type"], "hafs_form")
+                forms = diffs[m["at"]]["forms"]
+                warsh = next(f for f in forms if "warsh" in f["from"])
+                self.assertNotEqual(m["read_as"]["code"], warsh["code"])
+                self.assertNotEqual(m["read_as"]["text"], warsh["texts"]["warsh"])
+                self.assertNotIn("/", m["read_as"]["text"])
+
+    def test_al_hamdu_is_not_a_hafs_form_to_read(self):
+        sc = next(x for x in self.docs["scripts"]["items"] if x["id"] == "1:1-7/riwayah")
+        self.assertEqual([m["at"] for m in sc["mistakes"]], ["1:3:1"])
+
     def test_questions_are_numbered_and_in_arabic(self):
         qs = self.docs["questions"]["items"]
         self.assertEqual(len({q["id"] for q in qs}), len(qs))

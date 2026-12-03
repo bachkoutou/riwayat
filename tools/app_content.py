@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from differences import align, collect, distinct_forms  # noqa: E402
 from phonemizer.core import ayah_detail  # noqa: E402
-from phonemizer.text import load_kfgqpc  # noqa: E402
+from phonemizer.text import letters, load_kfgqpc  # noqa: E402
 from review_sheet import SAMPLE, readable  # noqa: E402
 
 # The public recordings shown with each ayah (EveryAyah, download D4; licence unknown: behind the login only).
@@ -51,6 +51,86 @@ QUESTIONS = [
      "text": "هل تظهر علامات نص ورش (ومنها النقطة تحت الحرف ۪ والصفر المستدير ۟) ظهورًا صحيحًا على هاتفكم؟",
      "choices": ["نعم", "بعضها لا يظهر", "لا"]},
 ]
+
+# Passages for the test recitations (job 3): Warsh numbering, 5–10 ayahs each, inside the sample.
+PASSAGES = [(1, 1, 7), (2, 1, 5), (2, 6, 10), (20, 1, 8), (23, 1, 6), (53, 1, 10), (76, 1, 5)]
+AR_DIGITS = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+
+
+def _ar(n):
+    return str(n).translate(AR_DIGITS)
+
+
+def scripts(sections, diff_items):
+    """Test recitation scripts (spec §5): for each passage, read correctly; with planned memorization mistakes;
+    with some words in Hafs's form. Each planned mistake is at a surah:ayah(:word), so a test can be scored."""
+    ayah_of = {a["id"]: a for sec in sections for a in sec["ayahs"]}
+    name_of = {sec["surah"]: sec["name"] for sec in sections}
+    out = []
+    for s, a0, a1 in PASSAGES:
+        ayahs = [ayah_of[f"{s}:{a}"] for a in range(a0, a1 + 1)]
+        passage = {"id": f"{s}:{a0}-{a1}", "title": f"{name_of[s]} {_ar(a0)}–{_ar(a1)}",
+                   "ayahs": [{"id": a["id"], "words": [{"id": w["id"], "text": w["text"]} for w in a["words"]]}
+                             for a in ayahs]}
+        first = ayahs[0]["words"]
+        mid = first[len(first) // 2]
+        rep = ayahs[2]["words"][: min(3, len(ayahs[2]["words"]))]
+        memo = [
+            {"type": "swap_word", "at": mid["id"],
+             "instruction": f"في الآية {_ar(a0)}: ضع مكان «{mid['text']}» كلمة أخرى قريبة منها، واكتبها في الملاحظة"},
+            {"type": "skip_ayah", "at": f"{s}:{a0 + 1}", "instruction": f"تخطَّ الآية {_ar(a0 + 1)} كلها"},
+            {"type": "repeat", "at": rep[0]["id"],
+             "instruction": f"في الآية {_ar(a0 + 2)}: أعد «{' '.join(w['text'] for w in rep)}» مرتين"},
+            {"type": "stop_early", "at": f"{s}:{a1}", "instruction": f"توقف قبل الآية {_ar(a1)}: لا تقرأها"},
+        ]
+        cands = []
+        for d in diff_items:
+            ds, da, dw = map(int, d["warsh"].split(":"))
+            if ds != s or not a0 <= da <= a1:
+                continue
+            warsh = next((f for f in d["forms"] if "warsh" in f["from"]), None)
+            h = next((f for f in d["forms"] if "hafs" in f["from"]), None)
+            if warsh and h and h["code"] != warsh["code"] and not _side_effect(warsh, h):
+                cands.append(((da, dw), tuple(warsh["rules"]), {
+                    "type": "hafs_form", "at": d["warsh"],
+                    "read_as": {"text": h["texts"]["hafs"], "said": h["said"], "code": h["code"]},
+                    "instruction": f"اقرأ «{warsh['texts']['warsh']}» كما في مصحف حفص: «{h['texts']['hafs']}»"}))
+        hafs = _pick(cands, 5)
+        for kind, mistakes, what in (
+                ("correct", [], "اقرأ المقطع كما تقرؤه برواية ورش، بلا أخطاء"),
+                ("memorization", memo, "اقرأ المقطع برواية ورش مع هذه الأخطاء المقصودة"),
+                ("riwayah", hafs, "اقرأ المقطع برواية ورش، إلا هذه الكلمات فاقرأها كما يقرؤها حفص")):
+            out.append({"id": f"{passage['id']}/{kind}", "kind": kind, "passage": passage, "what": what,
+                        "mistakes": mistakes})
+    return out
+
+
+def _side_effect(warsh, hafs):
+    """True when a Warsh/Hafs difference isn't one to read on purpose: the same word in both texts (the difference
+    comes from its neighbour, or from Qalun), or the same letters with only a start or stop effect (al-Fatiha's
+    numbering puts «الحمد» at an ayah start in Warsh, not in Hafs)."""
+    w, h = warsh["texts"]["warsh"], hafs["texts"]["hafs"]
+    if w == h:
+        return True
+    same_letters = letters(w).replace("ٱ", "ا") == letters(h).replace("ٱ", "ا")
+    return same_letters and bool({"wasl-start", "waqf"} & set(warsh["rules"]))
+
+
+def _pick(cands, n):
+    """Up to n candidates, in text order: first one per kind of rule, then the rest; never the same word twice, nor
+    two neighbouring words (one change across two words, as naql, counts once)."""
+    chosen, seen = [], set()
+    for pass_new_rules in (True, False):
+        for pos, rules, m in cands:
+            if len(chosen) >= n or m["read_as"]["text"] in [c[2]["read_as"]["text"] for c in chosen]:
+                continue
+            if pass_new_rules and rules in seen:
+                continue
+            if any(p[0] == pos[0] and abs(p[1] - pos[1]) <= 1 for p, _, _ in chosen):
+                continue
+            chosen.append((pos, rules, m))
+            seen.add(rules)
+    return [m for _, _, m in sorted(chosen, key=lambda c: c[0])]
 
 
 def _surah_words(ayahs, s):
@@ -103,7 +183,7 @@ def build(texts, rules, version):
         items.append({
             "id": n, "warsh": forms["warsh"][0], "hafs": forms["hafs"][0] if forms["hafs"] else None,
             "forms": [{"text": " / ".join(sorted({v[1] for _, v in srcs})), "said": readable(sound), "code": sound,
-                       "from": [k for k, _ in srcs], "rules": sorted({r for _, v in srcs for r in v[3]})}
+                       "from": [k for k, _ in srcs], "texts": {k: v[1] for k, v in srcs}, "rules": sorted({r for _, v in srcs for r in v[3]})}
                       for sound, srcs in distinct_forms(forms).items()]})
     keep = ("name_ar", "what_ar", "status", "options", "examples")
     return {
@@ -111,6 +191,7 @@ def build(texts, rules, version):
         "rules": {"version": version, "rules": {k: {f: r[f] for f in keep if f in r} for k, r in rules.items()}},
         "differences": {"version": version, "riwayat": ["hafs", "warsh", "qaloon"], "items": items},
         "questions": {"version": version, "items": QUESTIONS},
+        "scripts": {"version": version, "items": scripts(sections, items)},
     }
 
 
