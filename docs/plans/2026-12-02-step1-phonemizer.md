@@ -45,9 +45,9 @@ with a failing test.
 
 | # | Task | Ends with |
 |---|---|---|
-| 1.1 | Project layout: `phonemizer/` package, `tests/`, run with `python3 -m unittest` | an empty test run passes |
-| 1.2 | **Text reader**: KFGQPC JSON → surah, ayah, words; drop ayah numbers, ۞, ۩, the RTL mark; keep every other mark | tests on al-Fatiha and 2:1 |
-| 1.3 | **Mark catalogue** `docs/rules/marks.md`: every character the Warsh text uses, count, examples, draft meaning, status | a page for the reciters |
+| 1.1 | Project layout: `phonemizer/` package, `tests/`, run with `python3 -m unittest` | **done** |
+| 1.2 | **Text reader**: KFGQPC JSON → surah, ayah, words; drop ayah numbers, ۞, ۩, the RTL mark; keep every other mark | **done**: 10 tests; ayahs across two pages (4) and KFGQPC's own mark order kept |
+| 1.3 | **Mark catalogue** `docs/rules/marks.md`: every character the Warsh text uses, count, examples, draft meaning, status | **done**: `docs/rules/marks.md`; 3 marks still "to find out" |
 | 1.4 | **Sound inventory** `riwayat-warsh-v0`: Tilawa's 38 tokens + the new ones (taqlil vowel, imala vowel, tasheel hamza), each with a test word | inventory JSON + tests |
 | 1.5 | **Rules as data** `rules/warsh.toml`: id, Arabic and English description, how it's found (a mark, a spelling, a word list), its awjuh, exceptions, status, source | the rules for the sample, all `draft` |
 | 1.6 | **Word → sounds**, word by word in context: letters and vowels, shadda, tanwin, hamzat al-wasl, the lam of «ال», madd (with Warsh's lengths), noon and tanwin rules, the plural mim, naql, ibdal, tasheel, imala/taqlil, ra and lam heaviness (in `aux`), waqf forms | tests per rule, on words from the sample |
