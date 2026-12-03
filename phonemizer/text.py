@@ -44,7 +44,8 @@ def load_kfgqpc(path: str) -> dict[tuple[int, int], Ayah]:
         records = json.load(f)
     ayahs = {}
     for r in records:
-        key = (int(r["sura_no"]), int(r["aya_no"]))
+        surah = r["sura_no"] if "sura_no" in r else r["sora"]  # the Hafs file says "sora"
+        key = (int(surah), int(r["aya_no"]))
         first, _, last = str(r["page"]).partition("-")
         ayahs[key] = Ayah(key[0], key[1], int(first), clean_words(r["aya_text"]), int(last) if last else 0)
     return ayahs

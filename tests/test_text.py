@@ -5,6 +5,7 @@ from phonemizer.text import clean_words, letters, load_kfgqpc
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WARSH = os.path.join(ROOT, "data", "raw", "kfgqpc", "warshData_v10.json")
+HAFS = os.path.join(ROOT, "data", "raw", "kfgqpc", "hafsData_v18.json")
 
 
 class CleanWords(unittest.TestCase):
@@ -60,6 +61,14 @@ class LoadWarsh(unittest.TestCase):
         across = [a for a in self.ayahs.values() if a.last_page]
         self.assertTrue(across)
         self.assertTrue(all(a.last_page == a.page + 1 for a in across))
+
+
+@unittest.skipUnless(os.path.exists(HAFS), "KFGQPC Hafs text not downloaded")
+class LoadHafs(unittest.TestCase):
+    def test_kufan_count_and_basmala(self):
+        ayahs = load_kfgqpc(HAFS)  # this file names the surah field "sora"
+        self.assertEqual(len(ayahs), 6236)
+        self.assertEqual(letters(ayahs[(1, 1)].words[0]), "بسم")
 
 
 if __name__ == "__main__":
