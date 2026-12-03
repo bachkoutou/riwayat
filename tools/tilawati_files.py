@@ -6,6 +6,7 @@ Writes, in Tilawati's own shapes (its public/quran.json, quran-text.txt, mushaf.
   quran.json            the KFGQPC Warsh text, Madani numbering, one entry per reference ayah
   quran-text.txt        the same text, one ayah a line
   mushaf.json           the first ayah of each of the 604 pages and 30 juz of the Madinah Warsh mushaf
+  field.json            the surahs' names, their ayah counts and each ayah's word count
   reference-warsh.json  our reference, for today's model (tools/build_reference.py --all --tilawa --engine-basmala)
 
 The text shown and the reference come from the same words, so the engine's word positions and the words on screen
@@ -64,8 +65,16 @@ def build(warsh_path, inventory_path, tilawa_ref_path) -> dict:
         "verses": {f"{v['surah']}:{v['ayah']}": v["text_uthmani"] for v, (p, _) in zip(quran, place)
                    if p in PRELOADED_PAGES},
     }
+    names = {}
+    for v in quran:
+        names.setdefault(v["surah"], (v["surah_name_en"], v["surah_name"].removeprefix("سُورَةُ ")))
+    counts = [0] * 114
+    for v in quran:
+        counts[v["surah"] - 1] = max(counts[v["surah"] - 1], v["ayah"])
+    field = {"names": [names[s][0] for s in range(1, 115)], "namesAr": [names[s][1] for s in range(1, 115)],
+             "ayahs": counts, "words": [len(a["w"]) for a in ref["ayahs"]]}
     return {"quran.json": quran, "quran-text.txt": "\n".join(v["text_uthmani"] for v in quran),
-            "mushaf.json": mushaf, "reference-warsh.json": ref}
+            "mushaf.json": mushaf, "field.json": field, "reference-warsh.json": ref}
 
 
 def main(warsh_path, inventory_path, tilawa_ref_path, out_dir):

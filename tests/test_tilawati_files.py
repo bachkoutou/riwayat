@@ -83,6 +83,15 @@ class Files(unittest.TestCase):
         self.assertIn("114:6", m["verses"])
         self.assertNotIn("50:1", m["verses"])
 
+    def test_the_field_surahs_ayahs_and_words(self):
+        f = self.files["field.json"]
+        self.assertEqual(len(f["names"]), 114)
+        self.assertEqual(f["namesAr"][1], "البَقَرَة")
+        self.assertEqual(f["names"][1], "Al-Baqarah")
+        self.assertEqual(f["ayahs"][:3], [8, 285, 200])  # al-Fatiha with the basmala; al-Baqara 285 (Madani)
+        self.assertEqual(sum(f["ayahs"]), len(self.quran))
+        self.assertEqual(f["words"], [len(a["w"]) for a in self.ref["ayahs"]])
+
     def test_the_reference_is_complete_and_in_tilawas_inventory(self):
         tokens = set(self.ref["inventory"]["compact_tokens"])
         for a in self.ref["ayahs"]:
