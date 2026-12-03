@@ -283,7 +283,6 @@ const SIGNS = [
   { sign: "خف", color: "#d9822b", label: "إخفاء: النون المخفاة (ں)", rules: ["ikhfa"] },
   { sign: "دغ", color: "#5b8a5b", label: "إدغام: الحرف الأول لا يُنطق، ويُشدَّد ما بعده", rules: ["idgham"] },
   { sign: "قل", color: "#2b7bb9", label: "إقلاب: النون ميمًا قبل الباء", rules: ["iqlab"] },
-  { sign: "مد", color: "#b5651d", label: "مدّ أطول من حركتين (نوعه ومقداره عند الضغط على الكلمة)", madd: true },
   { sign: "مل", color: "#8a5a44", label: "إمالة أو تقليل (۪)", rules: ["imala"] },
   { sign: "نق", color: "#3f6fd1", label: "نقل حركة الهمزة إلى الساكن قبلها (وفي لام التعريف، وإلى التنوين)", rules: ["naql", "naql-al-short", "naql-onto-tanwin"] },
   { sign: "هز", color: "#c0392b", label: "الهمزتان (في كلمة أو من كلمتين): تسهيل إحداهما أو إسقاطها، والهمزة المسهّلة (ٴ)", rules: ["two-hamzas-across-words", "two-hamzas-in-word", "tasheel"] },
@@ -298,8 +297,16 @@ const SIGNS = [
   { sign: "أنا", color: "#a04000", label: "ألف «أنا»: تُنطق قبل الهمز وعند الوقف فقط", rules: ["ana-alif"] },
 ];
 // Qalun has no naql: the one rule of that family it uses (an alif of al- after a prefix) gets no sign there.
-const signsFor = (w) => SIGNS.filter((g) => (g.madd && w.madd?.length)
-  || g.rules?.some((r) => w.rules.includes(r) && !(riw === "qaloon" && r === "naql-al-short")));
+// A sign per kind of madd, with its count (from the content, so it follows the riwayah): one object per kind, so
+// the legend lists each kind once.
+const MADD_SIGN = { "منفصل": "نفص", "متصل": "متص", "متصل عند الوقف": "متص", "لازم": "لزم", "عارض للسكون": "عرض", "لين": "لين", "بدل": "بدل" };
+const maddSigns = {};
+const maddSign = (m) => (maddSigns[`${riw}|${m.kind}|${m.counts}`] ||= {
+  sign: MADD_SIGN[m.kind] || "مد", color: "#b5651d", label: `مدّ ${m.kind}: ${m.counts}` });
+const signsFor = (w) => [
+  ...SIGNS.filter((g) => g.rules?.some((r) => w.rules.includes(r) && !(riw === "qaloon" && r === "naql-al-short"))),
+  ...new Set((w.madd || []).map(maddSign)),
+];
 const badge = (g) => `<span class="sg" style="--c:${g.color}">${g.sign}</span>`;
 
 // Job 1, the list: every ayah of the sample with its state, and a button to go on from the first one not done.
@@ -337,7 +344,7 @@ async function checkView(id) {
   const reviewed = a.words.every((w) => state(w));
   const chips = a.words.map((w) => `<button class="chip" data-id="${w.id}">
       <span class="t">${esc(w.text)}</span><span class="s">${esc(w.said)}</span><span class="sgs">${signsFor(w).map(badge).join("")}</span></button>`).join("");
-  const used = SIGNS.filter((g) => a.words.some((w) => signsFor(w).includes(g)));
+  const used = [...new Set(a.words.flatMap(signsFor))];
   view.innerHTML = `<p class="small"><a href="#/check">← قائمة الآيات</a></p>
     <div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
     <div class="player">${a.audio.length ? a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")
