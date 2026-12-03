@@ -420,6 +420,9 @@ async function riwayatView(n) {
 
 // Job 3: the list of scripts, then one script.
 const KIND = { correct: "قراءة صحيحة", riwayah: "مع كلمات مغيّرة عمدًا" };
+// «من الٓمٓ ﴿١﴾ إلى أُولَٰٓئِكَ عَلَيٰ هُدٗي ﴿٥﴾»: where a passage starts and ends, by the first words of its first and last ayah.
+const opening = (a) => `${esc(a.words.slice(0, 3).map((w) => w.text).join(" "))}${a.words.length > 3 ? "…" : ""} ﴿${AR(a.id.split(":")[1])}﴾`;
+const fromTo = (ayahs) => `<p class="fromto">من «${opening(ayahs[0])}» إلى «${opening(ayahs[ayahs.length - 1])}»</p>`;
 async function recordList() {
   const scripts = await load("scripts");
   if (!me.consent.training) {
@@ -427,12 +430,12 @@ async function recordList() {
     return;
   }
   const byPassage = {};
-  for (const s of scripts.items) (byPassage[s.passage.id] ||= { title: s.passage.title, items: [] }).items.push(s);
+  for (const s of scripts.items) (byPassage[s.passage.id] ||= { title: s.passage.title, ayahs: s.passage.ayahs, items: [] }).items.push(s);
   view.innerHTML = `<h1>تسجيل تلاوات الاختبار</h1>
     <div class="note">يُستحب أن تكونوا على وضوء. اختاروا مكانًا هادئًا، وأمسكوا الهاتف على بُعد شبر تقريبًا. كل تسجيل مقطع قصير،
       يُقرأ موصولًا من أوله إلى آخره في تسجيل واحد، كما تقرؤونه عادةً (ابدؤوا بالاستعاذة والبسملة إن كانت عادتكم). نبدأ بالقراءة الصحيحة.</div>
     ${guideLink}
-    ${Object.values(byPassage).map((p) => `<h2>${esc(p.title)}</h2>${p.items.map((s) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/record/${encodeURIComponent(s.id)}">
+    ${Object.values(byPassage).map((p) => `<h2>${esc(p.title)}</h2>${fromTo(p.ayahs)}${p.items.map((s) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/record/${encodeURIComponent(s.id)}">
       ${latest("record", s.id) ? "✓ " : ""}${KIND[s.kind]}</a>`).join("")}`).join("")}`;
 }
 
@@ -447,7 +450,7 @@ async function recordView(id) {
     return `<span class="${skip ? "mark skip" : ""}">${words}</span> ﴿${AR(a.id.split(":")[1])}﴾`;
   }).join(" ");
   const done = latest("record", s.id);
-  view.innerHTML = `<p><a href="#/record">→ القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>
+  view.innerHTML = `<p><a href="#/record">→ القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>${fromTo(s.passage.ayahs)}
     <div class="note"><b>${esc(s.what)}</b>${s.mistakes.length ? `<ol class="steps">${s.mistakes.map((m) => `<li>${esc(m.instruction)}</li>`).join("")}</ol>` : ""}</div>
     <p class="mushaf">${text}</p>
     ${done ? `<p class="muted">سجّلتم هذا المقطع من قبل. إن سجّلتموه مرة أخرى حلّ التسجيل الجديد محلّ السابق.</p>` : ""}

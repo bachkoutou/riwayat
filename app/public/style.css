@@ -93,3 +93,4 @@ a.primary-link { display: block; text-align: center; background: var(--green); c
 .rtable td.w .s { font-size: 1.35rem; color: var(--green); }
 .rtable td.cell { width: 3.4rem; text-align: center; font-size: 1.2rem; cursor: pointer; color: var(--okb); user-select: none; }
 .rtable td.cell.on { background: var(--ok); }
+.fromto { margin: -.4rem 0 .4rem; font-size: 1.05rem; color: var(--muted); }

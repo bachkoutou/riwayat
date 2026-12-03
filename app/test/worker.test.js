@@ -35,7 +35,7 @@ async function call(path, { email = "a@example.org", method = "GET", body, heade
 }
 
 const consent = (email = "a@example.org", extra = {}) => call("/api/consent", {
-  email, method: "POST", body: { version: "consent-v1", training: true, publish: false, credit: false, name: "أ", ...extra },
+  email, method: "POST", body: { version: "consent-v2", training: true, publish: false, credit: false, name: "أ", ...extra },
 });
 const count = (table) => env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 
@@ -61,12 +61,19 @@ describe("the Access login", () => {
     const r = await call("/index.html");
     assert.equal(await r.res.text(), "asset /index.html");
   });
+
+  test("the phone checks for a new version of the app's pages and content each time; audio may stay cached", async () => {
+    for (const path of ["/", "/app.js", "/content/scripts.json"]) {
+      assert.equal((await call(path)).res.headers.get("Cache-Control"), "private, no-cache", path);
+    }
+    assert.equal((await call("/content/audio/x.mp3")).res.headers.get("Cache-Control"), "private, max-age=604800");
+  });
 });
 
 describe("consent", () => {
   test("before consent, nothing is stored about the person", async () => {
     const r = await call("/api/me");
-    assert.deepEqual(r.json, { email: "a@example.org", admin: false, consent: null, consentVersion: "consent-v1" });
+    assert.deepEqual(r.json, { email: "a@example.org", admin: false, consent: null, consentVersion: "consent-v2" });
     assert.equal(count("people"), 0);
   });
 
@@ -78,7 +85,7 @@ describe("consent", () => {
   test("accepting stores the person and their choices", async () => {
     assert.equal((await consent()).status, 200);
     const me = (await call("/api/me")).json;
-    assert.equal(me.consent.version, "consent-v1");
+    assert.equal(me.consent.version, "consent-v2");
     assert.equal(me.consent.training, true);
     assert.equal(me.consent.publish, false);
     assert.equal(me.name, "أ");
@@ -252,7 +259,7 @@ describe("admin", () => {
     const ex = (await call("/api/admin/export", admin)).json;
     assert.equal(ex.answers.length, 2);
     assert.equal(ex.recordings.length, 1);
-    assert.equal(ex.people[0].consent.version, "consent-v1");
+    assert.equal(ex.people[0].consent.version, "consent-v2");
     const r = await call("/api/admin/delete", { ...admin, method: "POST", body: { person: p[0].id, what: "all" } });
     assert.equal(r.status, 200);
     assert.equal(count("people"), 0);

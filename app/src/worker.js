@@ -2,7 +2,7 @@
 // Every request, the app's files included, must carry a valid Cloudflare Access login. Nothing is stored about a
 // person before they accept the consent screen. No analytics, and nothing personal is logged.
 
-export const CONSENT_VERSION = "consent-v1";
+export const CONSENT_VERSION = "consent-v2";
 const JOBS = new Set(["check", "riwayat", "record", "question"]);
 const KINDS = new Set(["test", "voice"]);
 const AUDIO = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/wav": "wav" };
@@ -253,7 +253,10 @@ export function createHandler({ getKeys = fetchKeys } = {}) {
         : await verifyAccess(request.headers.get("Cf-Access-Jwt-Assertion"), env, getKeys);
       if (!email) throw new HttpError(401, "login required");
       if (url.pathname.startsWith("/api/")) return await api(request, env, email, url);
-      return env.ASSETS.fetch(request);
+      // Behind the login, so private; pages and content revalidate each time, so a new version shows on reload.
+      const asset = new Response(...await env.ASSETS.fetch(request).then((r) => [r.body, r]));
+      asset.headers.set("Cache-Control", url.pathname.endsWith(".mp3") ? "private, max-age=604800" : "private, no-cache");
+      return asset;
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
       console.error("internal error", e?.message); // no request data, nothing personal

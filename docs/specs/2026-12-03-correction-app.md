@@ -83,7 +83,7 @@ recorded by several reciters (held-out voices, design §4.4).
 
 ## 6. Consent and privacy
 
-**Consent screen** (Arabic, versioned: `consent-v1`), before anything is stored. It says:
+**Consent screen** (Arabic, versioned: `consent-v2`; v2 adds that what a model was already trained on keeps its trace, approved by the user 2026-12-03), before anything is stored. It says:
 
 - what is stored: their email (to log in), their answers and notes, their recordings;
 - where: on Cloudflare (D1 for answers, R2 for recordings), in an account belonging to the user; recordings are
