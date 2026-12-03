@@ -169,6 +169,8 @@ const GUIDE = `
       «وجه آخر» واكتبوا ذلك.</li>
     <li><b>كل كلمة صحيحة ما لم تعلّموها.</b> اضغطوا على الكلمة: <b>خطأ</b> (واكتبوا الصواب، أو سجّلوه بأصواتكم)، أو
       <b>وجه آخر</b> (النطق صحيح، ويُقرأ أيضًا بوجه آخر تذكرونه). ثم «الآية صحيحة إلا ما علّمته» للانتقال إلى الآية التالية.</li>
+    <li><b>العلامات الملوّنة تحت الكلمات</b> (خف، دغ، نق، مد…) تدل على القواعد التي طبّقها البرنامج، وشرحها في أسفل الصفحة.
+      فإن كان النطق صحيحًا فلا حاجة إلى تعليمه.</li>
     <li><b>عند التلاوة والتسجيل:</b> يُستحب أن تكونوا على وضوء، مستقبلين القبلة إن تيسّر، في مكان هادئ، والهاتف على بُعد شبر
       تقريبًا. اقرؤوا بقراءتكم المعتادة على رواية ورش، بلا تكلّف.</li>
     <li>البرنامج مسودة، وأنتم المرجع: كل ملاحظة تصحّح قاعدة.</li>
@@ -229,6 +231,28 @@ async function consentView() {
   };
 }
 
+// Signs under each word for the rules the program applied (families of close rules share a sign), with a legend
+// at the bottom: the reciters see the rule is known and applied, and needn't flag it.
+const SIGNS = [
+  { sign: "خف", color: "#d9822b", label: "إخفاء: النون المخفاة (ں)", rules: ["ikhfa"] },
+  { sign: "دغ", color: "#5b8a5b", label: "إدغام: الحرف الأول لا يُنطق، ويُشدَّد ما بعده", rules: ["idgham"] },
+  { sign: "قل", color: "#2b7bb9", label: "إقلاب: النون ميمًا قبل الباء", rules: ["iqlab"] },
+  { sign: "مد", color: "#b5651d", label: "مدّ أطول من حركتين (نوعه ومقداره عند الضغط على الكلمة)", madd: true },
+  { sign: "مل", color: "#8a5a44", label: "إمالة أو تقليل (۪)", rules: ["imala"] },
+  { sign: "نق", color: "#3f6fd1", label: "نقل حركة الهمزة إلى الساكن قبلها (وفي لام التعريف، وإلى التنوين)", rules: ["naql", "naql-al-short", "naql-onto-tanwin"] },
+  { sign: "هز", color: "#c0392b", label: "الهمزتان من كلمتين: تسهيل الثانية", rules: ["two-hamzas-across-words", "tasheel"] },
+  { sign: "صل", color: "#7d3c98", label: "صلة ميم الجمع قبل الهمز", rules: ["silat-mim"] },
+  { sign: "حذ", color: "#7f8c8d", label: "حذف حرف المد في الوصل قبل همزة الوصل", rules: ["madd-shortened-before-wasl"] },
+  { sign: "لّ", color: "#16a085", label: "لام مشدّدة: الذي والذين والتي، واسم الجلالة", rules: ["alladhina-lam", "allah-lam", "sun-lam"] },
+  { sign: "بدء", color: "#34495e", label: "أول الآية: يُبتدأ بالكلمة (بهمزة الوصل، أو بالهمزة التي تُنقل في الوصل)", rules: ["wasl-start", "naql-at-ayah-start"] },
+  { sign: "قف", color: "#555", label: "آخر الآية: الوقف عليها (يسكن آخرها)", rules: ["waqf"] },
+  { sign: "حر", color: "#9b59b6", label: "الحروف المقطعة: تُنطق بأسمائها", rules: ["opening-letters"] },
+  { sign: "كس", color: "#6c7a89", label: "كسر نون التنوين قبل همزة الوصل", rules: ["tanwin-before-wasl"] },
+  { sign: "أنا", color: "#a04000", label: "ألف «أنا»: تُنطق قبل الهمز وعند الوقف فقط", rules: ["ana-alif"] },
+];
+const signsFor = (w) => SIGNS.filter((g) => (g.madd && w.madd?.length) || g.rules?.some((r) => w.rules.includes(r)));
+const badge = (g) => `<span class="sg" style="--c:${g.color}">${g.sign}</span>`;
+
 // Job 1: one ayah per screen, its words side by side (the text, and under it how the program says it). Every word
 // is correct unless flagged: tap a word to flag it; «الآية صحيحة…» saves the unflagged words as correct.
 async function checkView(id) {
@@ -239,7 +263,8 @@ async function checkView(id) {
   const state = (w) => latest("check", w.id)?.value;
   const reviewed = a.words.every((w) => state(w));
   const chips = a.words.map((w) => `<button class="chip" data-id="${w.id}">
-      <span class="t">${esc(w.text)}</span><span class="s">${esc(w.said)}</span></button>`).join("");
+      <span class="t">${esc(w.text)}</span><span class="s">${esc(w.said)}</span><span class="sgs">${signsFor(w).map(badge).join("")}</span></button>`).join("");
+  const used = SIGNS.filter((g) => a.words.some((w) => signsFor(w).includes(g)));
   view.innerHTML = `<div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
     <div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
     <div class="covers" id="covers"></div>
@@ -247,6 +272,8 @@ async function checkView(id) {
     <div class="ayah-words">${chips}</div>
     ${reviewed ? `<p class="muted small">✓ راجعتم هذه الآية.</p>` : ""}
     <p><button class="primary wide" id="done">${next ? "الآية صحيحة إلا ما علّمته ← التالية" : "الآية صحيحة إلا ما علّمته ← انتهت العيّنة"}</button></p>
+    ${used.length ? `<div class="legend"><b>علامات القواعد في هذه الآية</b> <span class="muted small">(البرنامج يطبّقها: لا حاجة إلى تعليمها إن كانت صحيحة)</span>
+      <ul>${used.map((g) => `<li>${badge(g)} ${esc(g.label)}</li>`).join("")}</ul></div>` : ""}
     <div id="sheet" class="sheet" hidden></div>`;
 
   // The public recordings: a reciter's files are played one after the other.
@@ -265,7 +292,6 @@ async function checkView(id) {
     const v = latest("check", c.dataset.id)?.value;
     c.classList.toggle("wrong", v === "wrong");
     c.classList.toggle("also", v === "also");
-    c.classList.toggle("has-rule", !!a.words.find((w) => w.id === c.dataset.id)?.rules.length);
   });
   const sheet = $("#sheet");
   let open = null;

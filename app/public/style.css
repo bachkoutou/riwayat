@@ -56,7 +56,6 @@ td, th { border: 1px solid var(--line); padding: .3rem .5rem; text-align: start;
         border: 1px solid transparent; border-radius: .5rem; background: transparent; line-height: 1.5; }
 .chip .t { font-size: 1.05rem; color: #555; }
 .chip .s { font-size: 1.6rem; color: var(--green); font-weight: 500; }
-.chip.has-rule .t { text-decoration: underline dotted #9db3e6; text-underline-offset: .4rem; }
 .chip.sel { border-color: #888; background: #f3f1ea; }
 .chip.wrong { background: var(--bad); border-color: var(--badb); }
 .chip.also { background: var(--also); border-color: var(--alsob); }
@@ -69,3 +68,9 @@ button.wide { width: 100%; padding: .7rem; margin: .6rem 0 0; }
 .sheet-head .close { margin-inline-start: auto; }
 .verdict button.on[data-v=wrong] { background: var(--bad); border-color: var(--badb); }
 .verdict button.on[data-v=also] { background: var(--also); border-color: var(--alsob); }
+.sgs { display: flex; gap: .15rem; justify-content: center; min-height: .9rem; }
+.sg { font-size: .62rem; line-height: 1.25; color: #fff; background: var(--c); border-radius: .25rem; padding: 0 .2rem; }
+.legend { margin-top: 1rem; font-size: .9rem; }
+.legend ul { list-style: none; padding: 0; margin: .4rem 0; }
+.legend li { margin: .3rem 0; }
+.legend .sg { font-size: .8rem; padding: .05rem .3rem; }
