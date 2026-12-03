@@ -120,3 +120,31 @@ a.primary-link { display: block; text-align: center; background: var(--green); c
 .riw { display: flex; gap: .4rem; align-items: center; margin: .4rem 0 .8rem; } .riw a { margin-inline-start: auto; font-size: .9rem; }
 
 header .logo { width: 30px; height: 30px; border-radius: 8px; margin-inline-end: .5rem; box-shadow: 0 0 0 1px rgb(11 93 59 / .15); }
+
+/* An app, not a web page: no underlined links, buttons and menu rows instead, a bottom tab bar. */
+html { -webkit-tap-highlight-color: transparent; }
+main a { text-decoration: none; font-weight: 600; }
+a.pill, a.back, .small-btn { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .95rem; margin: 0;
+  border: 1.5px solid #d8cdb2; border-radius: 999px; background: var(--card); color: var(--green); font-size: .92rem;
+  font-weight: 600; line-height: 1.6; }
+a.back::before { content: "→"; }
+.nav b { color: var(--deep); }
+.menu { margin: .9rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.menu a { display: flex; align-items: center; justify-content: space-between; padding: .85rem 1rem; color: var(--ink); }
+.menu a + a { border-top: 1px solid var(--line); }
+.menu a::after { content: "‹"; color: var(--muted); font-size: 1.3rem; line-height: 1; }
+.menu a:active, a.pill:active, a.back:active { background: var(--soft); }
+
+#tabs { position: fixed; bottom: 0; inset-inline: 0; z-index: 2; display: flex; justify-content: space-around;
+  padding: .35rem .25rem calc(env(safe-area-inset-bottom) + .35rem);
+  background: rgb(255 253 247 / .94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+#tabs[hidden] { display: none; }
+#tabs a { flex: 1; max-width: 6rem; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .2rem 0;
+  color: #8a8070; text-decoration: none; font-size: .72rem; font-weight: 600; border-radius: 12px; }
+#tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round;
+  stroke-linejoin: round; }
+#tabs a.on { color: var(--green); }
+#tabs a.on svg { background: var(--soft); border-radius: 999px; padding: 2px 14px; width: 54px; box-sizing: border-box; }
+body.with-tabs main { padding-bottom: calc(env(safe-area-inset-bottom) + 6.5rem); }
+body.with-tabs .toast { bottom: calc(env(safe-area-inset-bottom) + 4.8rem); }

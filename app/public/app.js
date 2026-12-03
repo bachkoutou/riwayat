@@ -212,12 +212,14 @@ async function home() {
     ${riwayahChoice()}
     ${GUIDE()}
     <div class="jobs">${jobs.map(([href, t, d, c]) => href === null ? `<div class="card muted"><b>${t}</b><br>${d}</div>` : `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
-    ${me.admin ? `<p><a href="#/admin">صفحة الإدارة</a></p>` : ""}
-    <p><a href="https://bachkoutou.github.io/riwayat/" target="_blank" rel="noopener">عن المشروع: الفكرة والخطوات ←</a></p>
+    <div class="menu">
+      <a href="https://bachkoutou.github.io/riwayat/" target="_blank" rel="noopener">عن المشروع: الفكرة والخطوات</a>
+      ${me.admin ? `<a href="#/admin">صفحة الإدارة</a>` : ""}
+    </div>
     <h2>بياناتكم</h2>
     <p class="muted">التسجيل: ${me.consent.training ? "موافق" : "غير موافق"} · النشر: ${me.consent.publish ? "موافق" : "غير موافق"} ·
       ذكر الاسم: ${me.consent.credit ? "موافق" : "غير موافق"}</p>
-    <p><a href="#/consent">تغيير اختياراتي</a></p>
+    <div class="menu"><a href="#/consent">تغيير اختياراتي</a></div>
     <p><button class="danger" data-w="recordings">حذف تسجيلاتي</button><button class="danger" data-w="all">حذف كل ما يخصّني</button></p>
     <p class="muted" id="wmsg"></p>`;
   if (Object.keys(mine).length < 20 || localStorage.getItem("riwayat-guide-open") === "1") $("#guide").open = true;
@@ -236,7 +238,7 @@ async function home() {
 function riwayahChoice() {
   const both = me.riwayat.length > 1;
   return `<div class="riw">${both ? me.riwayat.map((r) => `<button data-riw="${r}" class="${r === riw ? "primary" : ""}">${RIWAYAT[r]}</button>`).join("")
-    : `<span>تراجعون رواية <b>${RIWAYAT[riw]}</b></span>`} <a href="javascript:void 0" id="riwset">تغيير</a></div>`;
+    : `<span>تراجعون رواية <b>${RIWAYAT[riw]}</b></span>`} <button type="button" id="riwset" class="small-btn">تغيير</button></div>`;
 }
 function setRiwayah(r) {
   riw = r;
@@ -321,7 +323,7 @@ async function checkIndex() {
   const all = ayahs.sections.flatMap((s) => s.ayahs);
   const done = all.filter((a) => ayahState(a) !== "todo" && ayahState(a) !== "part").length;
   const first = all.find((a) => ["todo", "part"].includes(ayahState(a)));
-  view.innerHTML = `<p class="small"><a href="#/">→ الصفحة الرئيسية</a></p><h1>مراجعة الكلمات</h1>
+  view.innerHTML = `<h1>مراجعة الكلمات</h1>
     <p>راجعتم ${AR(done)} من ${AR(all.length)} آية.</p>
     ${first ? `<p><a class="primary-link" href="#/check/${first.id}">تابع من حيث توقفت ← ${esc(ayahs.sections.find((s) => s.surah === first.surah).name)} ${AR(first.ayah)}</a></p>`
       : `<p class="note">أتممتم العيّنة كلها، جزاكم الله خيرًا. يمكنكم الرجوع إلى أي آية لتعديل إجاباتكم.</p>`}
@@ -346,8 +348,8 @@ async function checkView(id) {
   const chips = a.words.map((w) => `<button class="chip" data-id="${w.id}">
       <span class="t">${esc(w.text)}</span><span class="s">${esc(w.said)}</span><span class="sgs">${signsFor(w).map(badge).join("")}</span></button>`).join("");
   const used = [...new Set(a.words.flatMap(signsFor))];
-  view.innerHTML = `<p class="small"><a href="#/check">← قائمة الآيات</a></p>
-    <div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
+  view.innerHTML = `<p class="small"><a class="back" href="#/check">قائمة الآيات</a></p>
+    <div class="nav"><a class="pill" href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a class="pill" href="#/check/${next?.id || a.id}">التالية ←</a></div>
     <div class="player">${a.audio.length ? a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")
       : `<span class="muted small">لا تلاوة مسجّلة لهذه الرواية في التطبيق بعد: اقرؤوا الآية بأنفسكم.</span>`}</div>
     <div class="covers" id="covers"></div>
@@ -457,7 +459,7 @@ async function riwayatView(n) {
         ${R.map((r) => `<td class="cell${chosen.includes(r) ? " on" : ""}" data-r="${r}">${chosen.includes(r) ? "✓" : ""}</td>`).join("")}</tr>`;
     }).join("");
   }).join("");
-  view.innerHTML = `<div class="nav"><a href="#/riwayat/${Math.max(1, p - 1)}">→ السابق</a><b>صفحة ${AR(p)} من ${AR(pages)}</b><a href="#/riwayat/${Math.min(pages, p + 1)}">التالي ←</a></div>
+  view.innerHTML = `<div class="nav"><a class="pill" href="#/riwayat/${Math.max(1, p - 1)}">→ السابق</a><b>صفحة ${AR(p)} من ${AR(pages)}</b><a class="pill" href="#/riwayat/${Math.min(pages, p + 1)}">التالي ←</a></div>
     <p class="small muted">الخانات معبّأة من المصاحف. اضغطوا الخانة لإضافة رواية أو حذفها، ثم احفظوا الصفحة كلها.</p>
     <table class="rtable"><thead><tr><th>الكلمة</th>${R.map((r) => `<th>${RIWAYAT[r]}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
     <button class="primary wide" id="save">حفظ هذه الصفحة${p < pages ? " والانتقال إلى التالية" : ""}</button>`;
@@ -506,7 +508,7 @@ async function recordView(id) {
     return `<span class="${skip ? "mark skip" : ""}">${words}</span> ﴿${AR(a.id.split(":")[1])}﴾`;
   }).join(" ");
   const done = latest("record", s.id);
-  view.innerHTML = `<p><a href="#/record">→ القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>${fromTo(s.passage.ayahs)}
+  view.innerHTML = `<p><a class="back" href="#/record">القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>${fromTo(s.passage.ayahs)}
     <div class="note"><b>${esc(s.what)}</b>${s.mistakes.length ? `<ol class="steps">${s.mistakes.map((m) => `<li>${esc(m.instruction)}</li>`).join("")}</ol>` : ""}</div>
     <p class="mushaf">${text}</p>
     ${done ? `<p class="muted">سجّلتم هذا المقطع من قبل. إن سجّلتموه مرة أخرى حلّ التسجيل الجديد محلّ السابق.</p>` : ""}
@@ -583,9 +585,19 @@ async function adminView() {
 
 // ------------------------------------------------------------------------------------------------------ router
 
+// The bottom tab bar (an app's, not a web page's): the home page and the four jobs, the current one lit.
+function tabs(page) {
+  const bar = $("#tabs");
+  bar.hidden = !me.consent || me.consent.version !== me.consentVersion || page === "consent";
+  document.body.classList.toggle("with-tabs", !bar.hidden);
+  bar.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.tab === (page || "home")
+    || (a.dataset.tab === "home" && page === "admin")));
+}
+
 async function route() {
   const [, page, arg] = (location.hash || "#/").slice(1).split("/").map(decodeURIComponent);
   scrollTo(0, 0);
+  tabs(page);
   try {
     if (!me.consent || me.consent.version !== me.consentVersion || page === "consent") return await consentView();
     if ((page === "check" && !(await load("ayahs"))) || (page === "record" && !(await load("scripts")))) return await home();

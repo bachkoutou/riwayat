@@ -14,7 +14,7 @@ await mkdir(join(data, "r2"), { recursive: true });
 const args = process.argv.slice(2);
 const email = args.find((a) => a.includes("@")) || "you@example.org";
 const host = args.includes("--wifi") ? "0.0.0.0" : "127.0.0.1";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json",
   ".mp3": "audio/mpeg" };
 const file = (key) => join(data, "r2", encodeURIComponent(key));
 const env = {
