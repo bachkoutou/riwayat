@@ -44,7 +44,10 @@ LETTER_NAMES = {
     "ا": "ءaلiف", "ل": "لAم", "م": "مIم", "ص": "صAد", "ر": "رA", "ك": "كAف", "ه": "هA", "ي": "يA", "ع": "عaين",
     "ط": "طA", "س": "سIن", "ح": "حA", "ق": "قAف", "ن": "نUن",
 }
-LONG = {"a": "A", "i": "I", "u": "U"}
+# New sounds for Warsh (inventory riwayat-warsh-v0; drafts for the reciters):
+IMALA_SHORT, IMALA_LONG = "e", "E"  # a vowel with imala or taqlil (between a and i)
+TASHEEL = "ٴ"  # a softened hamza (between hamza and the vowel)
+LONG = {"a": "A", "i": "I", "u": "U", IMALA_SHORT: IMALA_LONG}
 SHORT = {v: k for k, v in LONG.items()}
 
 
@@ -63,6 +66,7 @@ class Unit:
     wasl: bool = False  # hamzat al-wasl at the word's start
     imala: bool = False  # Warsh: imala / taqlil mark (draft)
     soft: bool = False  # Warsh: changed or softened hamza mark (draft)
+    naql: bool = False  # Warsh: a word-initial bare alif with a vowel: the hamza whose vowel moved back (naql)
     marks: set = field(default_factory=set)
 
     @property
@@ -104,7 +108,31 @@ def parse_word(word: str, mushaf: str) -> list[Unit]:
         _apply_marks(u)
         _mushaf_marks(u, i, mushaf, out)
         out.append(u)
+    if mushaf == "warsh":
+        _warsh_spelling(out)
     return out
+
+
+def _warsh_spelling(units: list[Unit]) -> None:
+    """Conventions of the KFGQPC Warsh text that need a letter's neighbours (drafts, for the reciters)."""
+    for i, u in enumerate(units):
+        prev = units[i - 1] if i else None
+        follow = units[i + 1] if i + 1 < len(units) else None
+        # Tanwin (or a tanwin turned into m) written on the alif or ya after the letter: it is that letter's.
+        if prev and u.base in ("ا", "ى", DOTLESS_YA) and (u.tanwin or u.iqlab):
+            prev.tanwin = prev.tanwin or u.tanwin
+            prev.tanwin_merged = prev.tanwin_merged or u.tanwin_merged
+            prev.iqlab = prev.iqlab or u.iqlab
+            if u.iqlab and not prev.vowel:
+                prev.vowel = u.vowel  # 76:2: the fatha is written on the alif too
+            u.tanwin, u.tanwin_merged, u.iqlab, u.vowel = None, False, False, None
+        # An unmarked alif after prefix letters (wa-, fa-, bi-, ka-, li-) and before the lam of al-: hamzat al-wasl.
+        if (u.base == "ا" and 0 < i <= 2 and not u.marks and follow is not None and follow.base == "ل"
+                and all(x.base in "وفبكل" and x.vowel for x in units[:i])):
+            u.wasl = True
+        # The imala mark stands where the fatha would be.
+        if u.imala and not u.vowel:
+            u.vowel = "a"
 
 
 def _apply_marks(u: Unit) -> None:
@@ -144,6 +172,9 @@ def _mushaf_marks(u: Unit, i: int, mushaf: str, before: list[Unit]) -> None:
     if initial_alif and m & {"\u06EC", "\u06EA", "\u06DF"}:
         u.wasl = True
         return
+    if initial_alif and u.vowel and not u.shadda:
+        u.naql = True  # «ق\u064Eد\u064E ا\u064Eف\u0652ل\u064Eح\u064E»: the hamza is dropped and its vowel moved to the letter before
+        return
     if "\u06EA" in m:
         u.imala = True
     if "\u06EC" in m:
@@ -177,7 +208,7 @@ def _consonant(base: str) -> str:
 def _first_sound_letter(units: list[Unit]) -> str | None:
     """The first letter actually said in a word read in wasl (skipping hamzat al-wasl and an assimilated lam)."""
     for u in units:
-        if u.wasl or u.silent:
+        if u.wasl or u.silent or u.naql:
             continue
         if u.base == "ل" and not u.vowel and not u.sukun and not u.shadda:
             continue  # the lam of «ال» before a sun letter
@@ -201,7 +232,8 @@ def _wasl_start_vowel(units: list[Unit], mushaf: str) -> str:
     return "i"
 
 
-def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, mushaf: str) -> str:
+def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, mushaf: str,
+                prev: list[Unit] | None = None) -> str:
     """The sounds of one word read in wasl (connected to `nxt`, the next word's units, if any)."""
     out: list[str] = []
     after_tanwin = False
@@ -214,18 +246,30 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             continue
         if u.silent:
             continue
+        if u.naql:
+            if first:
+                out += ["ء", u.vowel]  # at the start of an ayah the hamza is said
+            continue
         base = u.base
+        if mushaf == "warsh" and idx == 0 and base == "ا" and not u.marks and prev and _ends_with_hamza(prev):
+            out += [TASHEEL, prev[-1].vowel or "a"]  # 2:30 «ه\u064E\u0670\u0653ؤ\u064Fل\u064Eآء\u0650 ان»: two hamzas meet (draft: one wajh)
+            continue
+        if u.soft and base == "ا":
+            out += [TASHEEL, LONG["e" if u.imala else "a"] if u.long_after else (u.vowel or "a")]
+            continue  # «ء\u064Eا\u0670\u06ECم\u064Eنت\u064Fم»: a softened hamza (draft)
         if base in ("و", "ي", "ى", DOTLESS_YA) and u.long_after and not u.vowel and not u.shadda:
-            if out and out[-1] == "a":
-                out[-1] = "A"  # «الصلوٰة»: the waw isn't said; the small alif makes the fatha long
+            if out and out[-1] in ("a", IMALA_SHORT):
+                out[-1] = LONG[out[-1]]  # «الصلوٰة»: the waw isn't said; the small alif makes the fatha long
             continue
         # Long vowels written with a letter: alif / alif maqsura after fatha, waw after damma, ya after kasra.
         if not u.vowel and not u.shadda and not u.sukun and not u.tanwin:
-            if base in ("ا", "ى") or (base == DOTLESS_YA and out and out[-1] == "a"):
+            if base in ("ا", "ى") or (base == DOTLESS_YA and out and out[-1] in ("a", IMALA_SHORT)):
                 if after_tanwin:
                     continue
-                if out and out[-1] == "a":
-                    out[-1] = "A"
+                if mushaf == "warsh" and base == "ا" and follow is not None and follow.sukun:
+                    continue  # «ا\u064E\u06ECل\u064Eاس\u0652م\u064Eآء\u064E»: an alif before a sukun isn't a long vowel (the hamza dropped by naql)
+                if out and out[-1] in ("a", IMALA_SHORT):
+                    out[-1] = LONG[out[-1]]
                 continue
             if base == "و" and out and out[-1] == "u":
                 out[-1] = "U"
@@ -254,19 +298,25 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                 continue
             if base == "ل" and idx > 0 and units[idx - 1].wasl and nxt_unit is not None and nxt_unit.shadda:
                 continue
+            if (base == "ل" and idx > 0 and units[idx - 1].wasl and follow is not None
+                    and not follow.shadda and not follow.sukun):
+                out += ["ل", "a"]  # «ا\u064E\u06ECلذ\u0650ين\u064E», «ال\u064E\u0651ت\u0650ي»: the doubled lam the Warsh text leaves unmarked
+                continue
         after_tanwin = False
         if base in HAMZAS and u.madda and not u.vowel:
             out += ["ء", "A"]  # «ٱلۡأٓخِرَة»: hamza + long aa
             continue
         out.append(_consonant(base))
         v = u.vowel
+        if v == "a" and u.imala:
+            v = IMALA_SHORT  # «ر\u06EAء\u06EAا», «م\u064Fوس\u06EAى\u0670»: imala / taqlil (draft: one sound for both degrees)
         if v:
             if u.long_after or _allah_lam(letters, idx, u):
                 out.append(LONG[v])
             else:
                 out.append(v)
         elif u.long_after and base not in HAMZAS:
-            out.append("A")
+            out.append(IMALA_LONG if u.imala else "A")
         if u.iqlab and not u.tanwin and base != "ن":
             out.append("م")  # tanwin turned into m before b, written as a vowel and a small mim
             after_tanwin = True
@@ -276,6 +326,8 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             after_tanwin = True
             if u.iqlab:
                 out.append("م")
+            elif nxt is not None and nxt[0].naql:
+                out += ["ن", nxt[0].vowel]  # «ب\u0650ق\u064Eب\u064Eس\u064D ا\u064Eو\u064E»: naql onto the tanwin's noon
             elif nxt is not None and _starts_with_wasl(nxt):
                 out += ["ن", "i"]  # 2:61: the tanwin's noon takes a kasra before hamzat al-wasl
             elif u.tanwin_merged and nxt is not None:
@@ -289,6 +341,11 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
     if nxt is not None and _starts_with_wasl(nxt) and out and out[-1] in SHORT:
         out[-1] = SHORT[out[-1]]
     return "".join(out)
+
+
+def _ends_with_hamza(units: list[Unit]) -> bool:
+    said = [u for u in units if not u.silent]
+    return bool(said) and said[-1].base in HAMZAS and bool(said[-1].vowel)
 
 
 def _first_unit_doubled(units: list[Unit]) -> bool:
@@ -353,11 +410,11 @@ def ayah_sounds(words: list[str], *, mushaf: str) -> list[str]:
     out = []
     for i, units in enumerate(parsed):
         nxt = parsed[i + 1] if i + 1 < len(parsed) else None
-        named = opening_letters(units)
+        named = opening_letters(units) if i == 0 else None
         if named is not None:
             out.append(named)
             continue
-        s = word_sounds(units, first=i == 0, nxt=nxt, mushaf=mushaf)
+        s = word_sounds(units, first=i == 0, nxt=nxt, mushaf=mushaf, prev=parsed[i - 1] if i else None)
         if nxt is None:
             s = waqf_form(s, units)
         out.append(s)
