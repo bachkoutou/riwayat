@@ -226,6 +226,20 @@ describe("recordings", () => {
     assert.equal(again.status, 200);
   });
 
+  test("a person deletes one of their recordings: file and row gone, answers no longer point to it", async () => {
+    await consent();
+    const r = await upload();
+    await call("/api/answers", { method: "POST", body: { items: [answer("c1", "1:1:1", "wrong", { voice_id: r.json.id })] } });
+    await upload(undefined, "kind=test&item=2:1-5/correct&client_id=r3&content_version=v1"); // another: kept
+    await consent("b@example.org");
+    assert.equal((await call(`/api/recordings/${r.json.id}`, { email: "b@example.org", method: "DELETE" })).status, 404);
+    assert.equal((await call(`/api/recordings/${r.json.id}`, { method: "DELETE" })).status, 200);
+    assert.equal(env.REC.objects.size, 1);
+    assert.equal(count("recordings"), 1);
+    assert.equal(env.DB.raw.prepare("SELECT voice_id FROM answers").get().voice_id, null);
+    assert.equal((await call(`/api/recordings/${r.json.id}`, { method: "DELETE" })).status, 404);
+  });
+
   test("not audio, an unknown kind or too large: refused", async () => {
     await consent();
     assert.equal((await upload(undefined, undefined, "text/html")).status, 415);

@@ -204,7 +204,7 @@ async function home() {
     ["#/riwayat/" + (1 + Math.floor(Math.max(0, diffs.items.findIndex((d) => !latest("riwayat", String(d.id)))) / PER_PAGE)), "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
       `${AR(n("riwayat", diffs.items.map((d) => String(d.id))))} من ${AR(diffs.items.length)}`],
     !scripts ? [null, "٣. تسجيل تلاوات الاختبار", soon, ""] : ["#/record", "٣. تسجيل تلاوات الاختبار", "اقرؤوا مقاطع قصيرة: صحيحة، ومع كلمات مغيّرة عمدًا.",
-      `${AR(n("record", scripts.items.map((s) => s.id)))} من ${AR(scripts.items.length)}`],
+      `${AR(scripts.items.filter((s) => recorded(s.id)).length)} من ${AR(scripts.items.length)}`],
     ["#/questions", "٤. أسئلة", "قرارات لا يتخذها إلا أهل الرواية.",
       `${AR(n("question", questions.items.map((q) => q.id)))} من ${AR(questions.items.length)}`],
   ];
@@ -496,8 +496,11 @@ async function recordList() {
       يُقرأ موصولًا من أوله إلى آخره في تسجيل واحد، كما تقرؤونه عادةً (ابدؤوا بالاستعاذة والبسملة إن كانت عادتكم). نبدأ بالقراءة الصحيحة.</div>
     ${guideLink}
     ${Object.values(byPassage).map((p) => `<h2>${esc(p.title)}</h2>${fromTo(p.ayahs)}${p.items.map((s) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/record/${encodeURIComponent(s.id)}">
-      ${latest("record", s.id) ? "✓ " : ""}${KIND[s.kind]}</a>`).join("")}`).join("")}`;
+      ${recorded(s.id) ? "✓ " : ""}${KIND[s.kind]}</a>`).join("")}`).join("")}`;
 }
+
+// A passage counts as recorded while its latest answer points to a recording (deleting it records {deleted: true}).
+const recorded = (id) => { const v = latest("record", id)?.value; return v && v.recording != null ? v : null; };
 
 async function recordView(id) {
   const scripts = await load("scripts");
@@ -509,12 +512,24 @@ async function recordView(id) {
     const words = a.words.map((w) => at[w.id] ? `<span class="mark">${esc(w.text)}</span>` : esc(w.text)).join(" ");
     return `<span class="${skip ? "mark skip" : ""}">${words}</span> ﴿${AR(a.id.split(":")[1])}﴾`;
   }).join(" ");
-  const done = latest("record", s.id);
+  const done = recorded(s.id);
   view.innerHTML = `<p><a class="back" href="#/record">القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>${fromTo(s.passage.ayahs)}
     <div class="note"><b>${esc(s.what)}</b>${s.mistakes.length ? `<ol class="steps">${s.mistakes.map((m) => `<li>${esc(m.instruction)}</li>`).join("")}</ol>` : ""}</div>
     <p class="mushaf">${text}</p>
-    ${done ? `<p class="muted">سجّلتم هذا المقطع من قبل. إن سجّلتموه مرة أخرى حلّ التسجيل الجديد محلّ السابق.</p>` : ""}
+    ${done ? `<div class="card done-rec"><b>✓ سجّلتم هذا المقطع</b>
+      <audio controls preload="none" src="/api/recordings/${encodeURIComponent(done.recording)}"></audio>
+      <p class="muted small">إن سجّلتموه مرة أخرى حلّ التسجيل الجديد محلّ السابق.</p>
+      <button class="danger" id="rdel">حذف هذا التسجيل</button></div>` : ""}
     <div id="rec"></div><div id="after"></div>`;
+  $("#rdel")?.addEventListener("click", async () => {
+    if (!confirm("حذف هذا التسجيل نهائيًا؟")) return;
+    try {
+      await api(`/api/recordings/${encodeURIComponent(done.recording)}`, { method: "DELETE" });
+    } catch (e) { if (!/not found/.test(e.message)) { toast("لم يُحذف: تحقّقوا من الاتصال وأعيدوا المحاولة"); return; } }
+    answer("record", s.id, { deleted: true });
+    toast("حُذف التسجيل");
+    recordView(id);
+  });
   recorder($("#rec"), async (blob, dur) => {
     const rid = await uploadRecording(blob, dur, "test", s.id, uid());
     $("#rec").innerHTML = `<p class="muted">أُرسل التسجيل.</p>`;

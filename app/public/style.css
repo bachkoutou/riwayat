@@ -173,3 +173,5 @@ button.wide { display: inline-flex; justify-content: center; align-items: center
 .isteps li::before { content: counter(s, arabic-indic); flex: none; display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
   border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; font-size: .85rem; }
 #install .small-btn { margin-top: .3rem; }
+.done-rec audio { width: 100%; margin: .5rem 0 .2rem; }
+.done-rec b { color: var(--deep); }

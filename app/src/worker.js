@@ -128,6 +128,18 @@ async function api(request, env, email, url) {
     return new Response(obj.body, { headers: { "Content-Type": row.mime, "Cache-Control": "private, no-store" } });
   }
 
+  // A person deletes one of their own recordings (file and row; answers no longer point to it), consent or not.
+  if (path.startsWith("/api/recordings/") && method === "DELETE") {
+    const id = Number(path.split("/").pop());
+    const row = me && await env.DB.prepare("SELECT * FROM recordings WHERE id = ? AND person_id = ?").bind(id, me.id).first();
+    if (!row) throw new HttpError(404, "not found");
+    await env.REC.delete(row.r2_key);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE answers SET voice_id = NULL WHERE voice_id = ?").bind(id),
+      env.DB.prepare("DELETE FROM recordings WHERE id = ?").bind(id)]);
+    return json({ ok: true });
+  }
+
   if (!me || !consent) throw new HttpError(403, "consent first");
 
   if (path === "/api/riwayat" && method === "POST") {
