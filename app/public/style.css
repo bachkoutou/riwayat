@@ -1,36 +1,55 @@
-:root { --ink: #1d1d1f; --muted: #6b6150; --line: #e5e0d5; --bg: #fbfaf7; --card: #fff; --green: #0b5d3b;
-        --ok: #d8f5e3; --okb: #3a9b63; --bad: #fde0e0; --badb: #c44; --also: #e6ecff; --alsob: #4a6fd1; }
+/* The project page's look (site/index.html): paper, green, IBM Plex Sans Arabic for the interface. Quran words keep
+   the system's Arabic font: Amiri Quran lacks marks the Warsh text and the green line use (ٴ ٞ ے). */
+@font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-sans-arabic-400.ttf) format("truetype"); }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(/fonts/ibm-plex-sans-arabic-700.ttf) format("truetype"); }
+:root { --ink: #1f2a24; --muted: #6b6150; --line: #e6dcc4; --bg: #f7f1e3; --card: #fffdf7; --green: #0b5d3b;
+        --deep: #07402a; --soft: #e3eee6;
+        --ok: #d8f0df; --okb: #2f8a57; --bad: #fbe1dc; --badb: #b8442e; --also: #e8ecf8; --alsob: #4a6fd1;
+        --sans: "Plex Arabic", system-ui, sans-serif;
+        --quran: system-ui, "Geeza Pro", "Noto Naskh Arabic", sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, "Geeza Pro", "Noto Naskh Arabic", sans-serif; color: var(--ink);
-       background: var(--bg); line-height: 1.7; }
+html { background: var(--bg); }
+body { margin: 0; font-family: var(--sans); color: var(--ink); line-height: 1.75; -webkit-font-smoothing: antialiased;
+       background:
+         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%230b5d3b' stroke-opacity='.05' stroke-width='1.2'%3E%3Crect x='22' y='22' width='28' height='28'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3C/g%3E%3C/svg%3E"),
+         var(--bg); }
+a { color: var(--green); }
 header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center;
-         padding: .6rem 1rem; background: var(--bg); border-bottom: 1px solid var(--line); }
-header a { color: var(--ink); text-decoration: none; font-weight: 600; }
+         padding: .55rem 1rem; padding-top: calc(env(safe-area-inset-top) + .55rem);
+         background: rgb(247 241 227 / .92); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+         border-bottom: 1px solid var(--line); }
+header a { color: var(--deep); text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; }
 #net { font-size: .85rem; color: var(--muted); }
 main { max-width: 46rem; margin: auto; padding: 1rem 1rem 6rem; }
-h1 { font-size: 1.35rem; } h2 { font-size: 1.15rem; margin-top: 1.6rem; }
+h1 { font-size: 1.5rem; color: var(--deep); line-height: 1.4; } h2 { font-size: 1.2rem; margin-top: 1.8rem; color: var(--deep); }
 .muted { color: var(--muted); }
-.note { background: #fff6df; border: 1px solid #ecd9a4; padding: .75rem 1rem; border-radius: .5rem; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: .7rem; padding: .7rem .9rem; margin: .6rem 0; }
-.jobs a.card { display: block; color: inherit; text-decoration: none; }
-.jobs .count { float: left; color: var(--muted); font-size: .9rem; }
-.mushaf { font-size: 1.6rem; line-height: 2.2; }
-.word .text { font-size: 1.7rem; }
-.word .said { font-size: 1.4rem; color: var(--green); }
+.note { background: #fbf3de; border: 1px solid #ead9ae; padding: .75rem 1rem; border-radius: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: .85rem 1rem; margin: .65rem 0; }
+.jobs a.card { display: block; color: inherit; text-decoration: none; transition: transform .15s, border-color .15s; }
+.jobs a.card:active { transform: scale(.985); }
+.jobs a.card b { color: var(--deep); font-size: 1.05rem; }
+.jobs .count { float: left; color: var(--green); font-size: .85rem; font-weight: 700; background: var(--soft);
+               border-radius: 999px; padding: 0 .65rem; }
+.mushaf { font-family: var(--quran); font-size: 1.6rem; line-height: 2.2; }
+.word .text { font-family: var(--quran); font-size: 1.7rem; }
+.word .said { font-family: var(--quran); font-size: 1.4rem; color: var(--green); }
 .word .code { font: .8rem ui-monospace, monospace; color: #999; direction: ltr; text-align: left; }
 .word.answered { border-color: #cfe6d8; }
-.rule { display: inline-block; font: inherit; font-size: .85rem; background: #eef3ff; border: 0; border-radius: 1rem;
+.rule { display: inline-block; font: inherit; font-size: .85rem; background: var(--soft); color: var(--deep); border: 0; border-radius: 1rem;
         padding: 0 .6rem; margin: .15rem; cursor: pointer; }
-.rule-text { font-size: .9rem; background: #f6f8ff; border-radius: .4rem; padding: .4rem .6rem; margin: .3rem 0; }
+.rule-text { font-size: .9rem; background: #f3efe2; border-radius: .4rem; padding: .4rem .6rem; margin: .3rem 0; }
 button, select, input, textarea { font: inherit; }
-button { padding: .45rem .9rem; margin: .2rem; border: 1px solid #ccc; border-radius: .45rem; background: #fafafa; color: var(--ink); }
-button.primary { background: var(--green); color: #fff; border-color: var(--green); }
+button { padding: .5rem 1.05rem; margin: .2rem; border: 1.5px solid #d8cdb2; border-radius: 999px; background: var(--card);
+         color: var(--ink); cursor: pointer; transition: transform .15s; }
+button:active { transform: scale(.97); }
+button.primary { background: var(--green); color: #fff; border-color: var(--green); font-weight: 700;
+                 box-shadow: 0 8px 22px -12px rgb(11 93 59 / .7); }
 button.danger { color: var(--badb); border-color: var(--badb); }
 button:disabled { opacity: .5; }
 .verdict button.on[data-v=ok] { background: var(--ok); border-color: var(--okb); }
 .verdict button.on[data-v=wrong] { background: var(--bad); border-color: var(--badb); }
 .verdict button.on[data-v=also] { background: var(--also); border-color: var(--alsob); }
-textarea, input[type=text] { width: 100%; border: 1px solid #ccc; border-radius: .4rem; padding: .4rem .6rem; min-height: 2.4rem; }
+textarea, input[type=text] { width: 100%; border: 1.5px solid #d8cdb2; border-radius: 14px; background: #fff; padding: .4rem .6rem; min-height: 2.4rem; }
 label.check { display: inline-flex; align-items: center; gap: .3rem; margin-inline-end: 1rem; }
 .nav { display: flex; justify-content: space-between; align-items: center; margin: 1rem 0; }
 .player { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
@@ -44,27 +63,29 @@ label.check { display: inline-flex; align-items: center; gap: .3rem; margin-inli
 @keyframes blink { 50% { opacity: .2; } }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 td, th { border: 1px solid var(--line); padding: .3rem .5rem; text-align: start; }
-.toast { position: fixed; bottom: 1rem; inset-inline: 1rem; max-width: 30rem; margin: auto; background: #333; color: #fff;
-         padding: .6rem 1rem; border-radius: .5rem; text-align: center; }
+.toast { position: fixed; bottom: 1rem; inset-inline: 1rem; max-width: 30rem; margin: auto; background: var(--deep); color: #fff;
+         padding: .6rem 1rem; border-radius: 999px; text-align: center; }
 .madd { font-size: .9rem; color: #7a4b00; margin: .2rem 0; }
-.guide summary { cursor: pointer; }
+.guide summary { cursor: pointer; font-weight: 700; color: var(--deep); }
 .guide li { margin: .35rem 0; }
 .small { font-size: .85rem; }
 .ayah-words { display: flex; flex-wrap: wrap; gap: .35rem .25rem; direction: rtl; background: var(--card);
-              border: 1px solid var(--line); border-radius: .7rem; padding: .6rem; }
+              border: 1px solid var(--line); border-radius: 18px; padding: .7rem; }
 .chip { display: inline-flex; flex-direction: column; align-items: center; margin: 0; padding: .25rem .45rem;
         border: 1px solid transparent; border-radius: .5rem; background: transparent; line-height: 1.5; }
-.chip .t { font-size: 1.05rem; color: #555; }
+.chip { font-family: var(--quran); }
+.chip .t { font-size: 1.05rem; color: #6f6656; }
 .chip .s { font-size: 1.6rem; color: var(--green); font-weight: 500; }
-.chip.sel { border-color: #888; background: #f3f1ea; }
+.chip.sel { border-color: var(--green); background: var(--soft); }
 .chip.wrong { background: var(--bad); border-color: var(--badb); }
 .chip.also { background: var(--also); border-color: var(--alsob); }
-button.wide { width: 100%; padding: .7rem; margin: .6rem 0 0; }
-.sheet { position: fixed; bottom: 0; inset-inline: 0; max-height: 60vh; overflow: auto; z-index: 3; background: #fff;
-         border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: .7rem 1rem 1.2rem;
-         max-width: 46rem; margin: auto; border-radius: .9rem .9rem 0 0; }
+button.wide { width: 100%; padding: .8rem; margin: .7rem 0 0; }
+.sheet { position: fixed; bottom: 0; inset-inline: 0; max-height: 60vh; overflow: auto; z-index: 3; background: var(--card);
+         border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -10px rgb(7 64 42 / .25); padding: .8rem 1rem 1.2rem;
+         padding-bottom: calc(env(safe-area-inset-bottom) + 1.2rem); max-width: 46rem; margin: auto; border-radius: 22px 22px 0 0; }
 .sheet-head { display: flex; align-items: baseline; gap: .6rem; }
-.sheet-head .t { font-size: 1.2rem; color: #555; } .sheet-head .s { font-size: 1.7rem; color: var(--green); }
+.sheet-head { font-family: var(--quran); }
+.sheet-head .t { font-size: 1.2rem; color: #6f6656; } .sheet-head .s { font-size: 1.7rem; color: var(--green); }
 .sheet-head .close { margin-inline-start: auto; }
 .verdict button.on[data-v=wrong] { background: var(--bad); border-color: var(--badb); }
 .verdict button.on[data-v=also] { background: var(--also); border-color: var(--alsob); }
@@ -76,24 +97,26 @@ button.wide { width: 100%; padding: .7rem; margin: .6rem 0 0; }
 .legend .sg { font-size: .8rem; padding: .05rem .3rem; }
 .tiles { display: flex; flex-wrap: wrap; gap: .35rem; }
 .tile { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .3rem;
-        border-radius: .45rem; border: 1px solid var(--line); background: #fff; color: var(--ink); text-decoration: none; }
+        border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; }
 span.tile { min-width: 1.6rem; height: 1.6rem; font-size: .8rem; vertical-align: middle; }
 .tile.done { background: var(--ok); border-color: var(--okb); }
 .tile.flagged { background: var(--bad); border-color: var(--badb); }
-.tile.part { background: #fff6df; border-color: #ecd9a4; }
-a.primary-link { display: block; text-align: center; background: var(--green); color: #fff; padding: .7rem; border-radius: .5rem;
-                 text-decoration: none; }
+.tile.part { background: #fbf3de; border-color: #ead9ae; }
+a.primary-link { display: block; text-align: center; background: var(--green); color: #fff; padding: .8rem; border-radius: 999px;
+                 text-decoration: none; font-weight: 700; box-shadow: 0 8px 22px -12px rgb(11 93 59 / .7); }
 .rtable { font-size: 1rem; }
-.rtable th { text-align: center; background: #f3f1ea; position: sticky; top: 3rem; }
+.rtable { background: var(--card); }
+.rtable td.w { font-family: var(--quran); }
+.rtable th { text-align: center; background: #efe6cf; color: var(--deep); position: sticky; top: 3rem; }
 .rtable td { padding: .2rem .4rem; }
 .rtable tr.first td { border-top: 2px solid #c9c2b2; }
 .rtable td.w { line-height: 1.4; }
 .rtable td.w .pos { display: block; font-size: .7rem; color: var(--muted); direction: ltr; text-align: right; }
-.rtable td.w .t { font-size: .95rem; color: #555; margin-inline-end: .4rem; }
+.rtable td.w .t { font-size: .95rem; color: #6f6656; margin-inline-end: .4rem; }
 .rtable td.w .s { font-size: 1.35rem; color: var(--green); }
 .rtable td.cell { width: 3.4rem; text-align: center; font-size: 1.2rem; cursor: pointer; color: var(--okb); user-select: none; }
 .rtable td.cell.on { background: var(--ok); }
-.fromto { margin: -.4rem 0 .4rem; font-size: 1.05rem; color: var(--muted); }
+.fromto { margin: -.4rem 0 .4rem; font-family: var(--quran); font-size: 1.05rem; color: var(--muted); }
 .riw { display: flex; gap: .4rem; align-items: center; margin: .4rem 0 .8rem; } .riw a { margin-inline-start: auto; font-size: .9rem; }
 
-header .mark { width: 28px; height: 28px; border-radius: 7px; vertical-align: middle; margin-inline-end: .45rem; }
+header .logo { width: 30px; height: 30px; border-radius: 8px; margin-inline-end: .5rem; box-shadow: 0 0 0 1px rgb(11 93 59 / .15); }
