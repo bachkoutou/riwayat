@@ -71,3 +71,15 @@ The user decided not to contact Tilawa's author or KFGQPC (hard to reach). Conse
 - **Text:** KFGQPC's Warsh and Qaloon text stays local, and is shown only to the invited reciters behind the app's
   login. Publishing a reference or a model built from it needs, by step 8, either a text with a clear licence or our
   own text checked word by word by the reciters.
+
+## Qalun recordings for the app (survey of 2026-12-03, nothing downloaded)
+
+For the Qalun check screen (docs/specs/2026-12-03-qalun-in-the-app.md §2, item 4). Sample passages: 1:1–7, 2:1–10,
+20:1–8, 23:1–6, 53:1–10, 76:1–5.
+
+| Source | What | Size | Licence | Fit |
+|---|---|---|---|---|
+| `vdem17/rami-aldhuwaybi-qalun` (Hugging Face) | One reciter (Rami al-Dhuwaybi), **whole surahs**, 51 files; has surahs 1, 23, 53, not 2, 20, 76 | 500 MB in all; the three useful: 1.7 + 21.6 + 7.8 ≈ **31 MB** | none stated | 3 of 7 passages; needs cutting per ayah (the aligner, step 4), or playing from the surah's start |
+| QUL «Ali al-Huthaify [Qaloon]» (qul.tarteel.ai/resources/recitation/ali-al-huthaify-qaloon) | Surah files with **ayah timings** (JSON 1.5 KB; SQLite) | audio sizes not shown | "Not yet confirmed" | All passages, cut by the timings; **the download needs a free QUL account** (created by the user) |
+| `MoneerProject/qaloon_dataset` (Hugging Face) | 6,057 ayah clips with text, no reciter or ayah number | 9.5 GB | none stated | Too big for the app; for training (step 7), after its licence |
+| `MoneerProject/qaloon_dataset_test` | 1,388 clips, same shape | 1.0 GB | none stated | Same |
