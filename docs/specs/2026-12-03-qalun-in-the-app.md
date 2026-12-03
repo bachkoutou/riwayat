@@ -19,9 +19,9 @@ step 7 so a Qalun reciter can work in parallel with the Warsh reciters. Extends 
 
 | # | What | Status |
 |---|---|---|
-| 1 | The riwayah choice and the Qalun questions: the Qalun reciter can fill in the differences table and answer the questions | first |
-| 2 | **Qalun's rules** in the phonemizer (`mushaf="qaloon"`, `rules/qaloon.toml`): drafts, tested on the whole Qalun text as Warsh was | second |
-| 3 | Qalun content: words to check, signs, madd lengths, passages to record | after 2 |
+| 1 | The riwayah choice and the Qalun questions: the Qalun reciter can fill in the differences table and answer the questions | **done, deployed 2026-12-03** |
+| 2 | **Qalun's rules** in the phonemizer (`mushaf="qaloon"`, `rules/qaloon.toml`): drafts, tested on the whole Qalun text as Warsh was | **done 2026-12-03** (`tests/test_qaloon.py`); fixes found on the way also changed 206 Warsh words (two hamzas in a word, «أنا», «اِتَّبِعْ»), each an improvement |
+| 3 | Qalun content: words to check, signs, madd lengths, passages to record | **done 2026-12-03**: the same sample and passages as Warsh, no public recording yet |
 | 4 | Public Qalun recordings cut per ayah, to listen to while checking: candidates MoneerProject's Qalun dataset and al-Huthaify's Qalun with QUL's ayah timings; **each a download for the user's yes** (source, size, licence first) | after 3; until then the check screen has no player for Qalun |
 
 ## 3. What the Qalun text already says

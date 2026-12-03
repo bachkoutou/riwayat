@@ -283,7 +283,8 @@ const SIGNS = [
   { sign: "مد", color: "#b5651d", label: "مدّ أطول من حركتين (نوعه ومقداره عند الضغط على الكلمة)", madd: true },
   { sign: "مل", color: "#8a5a44", label: "إمالة أو تقليل (۪)", rules: ["imala"] },
   { sign: "نق", color: "#3f6fd1", label: "نقل حركة الهمزة إلى الساكن قبلها (وفي لام التعريف، وإلى التنوين)", rules: ["naql", "naql-al-short", "naql-onto-tanwin"] },
-  { sign: "هز", color: "#c0392b", label: "الهمزتان من كلمتين: تسهيل الثانية", rules: ["two-hamzas-across-words", "tasheel"] },
+  { sign: "هز", color: "#c0392b", label: "الهمزتان (في كلمة أو من كلمتين): تسهيل إحداهما أو إسقاطها، والهمزة المسهّلة (ٴ)", rules: ["two-hamzas-across-words", "two-hamzas-in-word", "tasheel"] },
+  { sign: "خت", color: "#117a65", label: "اختلاس الكسرة («نِعِمَّا»)", rules: ["ikhtilas"] },
   { sign: "صل", color: "#7d3c98", label: "صلة ميم الجمع قبل الهمز", rules: ["silat-mim"] },
   { sign: "حذ", color: "#7f8c8d", label: "حذف حرف المد في الوصل قبل همزة الوصل", rules: ["madd-shortened-before-wasl"] },
   { sign: "لّ", color: "#16a085", label: "لام مشدّدة: الذي والذين والتي، واسم الجلالة", rules: ["alladhina-lam", "allah-lam", "sun-lam"] },
@@ -293,7 +294,9 @@ const SIGNS = [
   { sign: "كس", color: "#6c7a89", label: "كسر نون التنوين قبل همزة الوصل", rules: ["tanwin-before-wasl"] },
   { sign: "أنا", color: "#a04000", label: "ألف «أنا»: تُنطق قبل الهمز وعند الوقف فقط", rules: ["ana-alif"] },
 ];
-const signsFor = (w) => SIGNS.filter((g) => (g.madd && w.madd?.length) || g.rules?.some((r) => w.rules.includes(r)));
+// Qalun has no naql: the one rule of that family it uses (an alif of al- after a prefix) gets no sign there.
+const signsFor = (w) => SIGNS.filter((g) => (g.madd && w.madd?.length)
+  || g.rules?.some((r) => w.rules.includes(r) && !(riw === "qaloon" && r === "naql-al-short")));
 const badge = (g) => `<span class="sg" style="--c:${g.color}">${g.sign}</span>`;
 
 // Job 1, the list: every ayah of the sample with its state, and a button to go on from the first one not done.
@@ -334,7 +337,8 @@ async function checkView(id) {
   const used = SIGNS.filter((g) => a.words.some((w) => signsFor(w).includes(g)));
   view.innerHTML = `<p class="small"><a href="#/check">← قائمة الآيات</a></p>
     <div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
-    <div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
+    <div class="player">${a.audio.length ? a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")
+      : `<span class="muted small">لا تلاوة مسجّلة لهذه الرواية في التطبيق بعد: اقرؤوا الآية بأنفسكم.</span>`}</div>
     <div class="covers" id="covers"></div>
     <p class="muted small">كل كلمة صحيحة ما لم تعلّموها. اضغطوا على كلمة لتعليمها خطأً أو وجهًا آخر، أو لرؤية قواعدها. ${guideLink.replace(/<\/?p[^>]*>/g, "")}</p>
     <div class="ayah-words">${chips}</div>

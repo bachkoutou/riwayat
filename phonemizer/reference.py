@@ -33,6 +33,8 @@ def madd_row(p: str, opening: set[int], badal: bool, gem: str = "", lazim: set[i
             calling = k - 1 in starts or (k - 3 in starts and p[k - 2] == "a")  # alone or after «وَ», «أَ», «فَ»
             if nxt in HAMZA_SOUNDS and calling and p[k - 1] in "يه" and ch == "A":
                 row[k] = 2  # «يَٰٓأَيُّهَا», «هَٰٓؤُلَآءِ»: the «يا» of calling and the «ها» of attention are words of their own
+            elif nxt == TASHEEL and k and p[k - 1] == "ء" and ch == "A":
+                row[k] = 1  # Qalun «ءَٰا۬نذَرْتَهُمْ»: the alif put between two hamzas (idkhal) is a natural madd
             elif nxt in HAMZA_SOUNDS:
                 row[k] = 7 if k + 2 == end else 3
             elif nxt == "|" and after[1:2] in HAMZA_SOUNDS:

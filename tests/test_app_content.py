@@ -52,6 +52,9 @@ class Content(unittest.TestCase):
         with open(RULES, "rb") as f:
             rules = tomllib.load(f)["rules"]
         cls.docs = build(texts, rules, "test-version")
+        with open(os.path.join(os.path.dirname(RULES), "qaloon.toml"), "rb") as f:
+            own = tomllib.load(f)["rules"]
+        cls.texts, cls.rules_all = texts, {"warsh": rules, "qaloon": own}
 
     def ayah(self, ref):
         return next(a for sec in self.docs["ayahs"]["sections"] for a in sec["ayahs"] if a["id"] == ref)
@@ -137,9 +140,27 @@ class Content(unittest.TestCase):
         sc = next(x for x in self.docs["scripts"]["items"] if x["id"] == "1:1-7/riwayah")
         self.assertEqual([m["at"] for m in sc["mistakes"] if m["type"] == "hafs_form"], ["1:3:1"])
 
+    @classmethod
+    def qaloon(cls):
+        if not hasattr(cls, "_q"):
+            cls._q = build_qaloon(cls.texts, cls.rules_all, "test-version", cls.docs)
+        return cls._q
+
+    def test_the_word_to_swap_is_never_a_name_of_allah(self):  # الله، رب، الرحمن، الرحيم
+        from phonemizer.text import letters
+        for docs in (self.docs, self.qaloon()):
+            for x in docs["scripts"]["items"]:
+                for m in x["mistakes"]:
+                    if m["type"] == "swap_word":
+                        w = next(w for a in x["passage"]["ayahs"] for w in a["words"] if w["id"] == m["at"])
+                        t = letters(w["text"]).replace("ٱ", "ا")
+                        self.assertNotIn("لله", t, (x["id"], w["text"]))
+                        self.assertFalse(t.lstrip("وفبل").startswith("رب"), (x["id"], w["text"]))
+                        self.assertNotIn("رحم", t, (x["id"], w["text"]))
+
     def test_qalun_has_its_own_questions_and_the_same_differences(self):
-        q = build_qaloon(self.docs, "test-version")
-        self.assertEqual(sorted(q), ["differences", "questions"])  # words, rules, passages: once Qalun's rules exist
+        q = self.qaloon()
+        self.assertEqual(sorted(q), ["ayahs", "differences", "questions", "rules", "scripts"])
         self.assertEqual(q["differences"]["items"], self.docs["differences"]["items"])
         ids = [x["id"] for x in q["questions"]["items"]]
         self.assertEqual(len(set(ids)), len(ids))
@@ -148,6 +169,34 @@ class Content(unittest.TestCase):
         for x in q["questions"]["items"]:
             self.assertIn(x["kind"], ("choice", "text"))
             self.assertNotIn("ورش", x["text"])
+
+    def test_qalun_words_come_from_the_qalun_text_read_in_qalun(self):
+        words = {w["id"]: w for sec in self.qaloon()["ayahs"]["sections"] for a in sec["ayahs"] for w in a["words"]}
+        self.assertEqual(words["2:2:2"]["code"], "يuءمiنUنa")  # «يُؤْمِنُونَ»
+        self.assertEqual(words["1:6:4"]["code"], "عaلaيهiم")  # «عَلَيْهِمْ»: no silah
+        self.assertEqual([(m["kind"], m["counts"]) for m in words["2:3:3"]["madd"]], [("منفصل", "حركتان (أو ٤)")])
+        self.assertTrue(all(not a["audio"] for sec in self.qaloon()["ayahs"]["sections"] for a in sec["ayahs"]))
+        self.assertEqual(words["2:5:6"]["madd"], [])  # «ءَٰا۬نذَرْتَهُمْ»: the alif between two hamzas is natural (2)
+
+    def test_qalun_rules_are_the_shared_ones_and_qaluns_own(self):
+        rules = self.qaloon()["rules"]["rules"]
+        self.assertIn("wasl-start", rules)  # shared
+        self.assertIn("ikhtilas", rules)  # Qalun's
+        self.assertIn("المصحف", rules["silat-mim"]["what_ar"])  # Qalun's text, not Warsh's
+        self.assertNotIn("naql", rules)
+
+    def test_qalun_passages_ask_for_hafs_forms_that_differ_from_qaluns(self):
+        diffs = {d["warsh"]: d for d in self.docs["differences"]["items"]}
+        scripts = self.qaloon()["scripts"]["items"]
+        self.assertEqual(len(scripts), 2 * len({x["passage"]["id"] for x in scripts}))
+        changed = [x for x in scripts if x["kind"] == "riwayah"]
+        self.assertTrue(any(m["type"] == "hafs_form" for x in changed for m in x["mistakes"]))
+        for x in changed:
+            for m in x["mistakes"]:
+                if m["type"] == "hafs_form":
+                    mine = next(f for f in diffs[m["at"]]["forms"] if "qaloon" in f["from"])
+                    self.assertNotEqual(m["read_as"]["code"], mine["code"])
+                    self.assertIn(mine["texts"]["qaloon"], m["instruction"])
 
     def test_questions_are_numbered_and_in_arabic(self):
         qs = self.docs["questions"]["items"]

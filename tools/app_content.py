@@ -31,6 +31,8 @@ RECITERS = [
 ]
 
 # The open questions (step 1 report §5), for the reciters and experts.
+NAME = {"warsh": "ورش", "qaloon": "قالون"}
+
 QUESTIONS = [
     {"id": "imala-degrees", "kind": "choice", "multi": False,
      "text": "الإمالة والتقليل: البرنامج يجعل لهما صوتًا واحدًا الآن. هل يلزم أن يفرّق التطبيق بينهما (مثل هاء «طه» و«موسى»)؟",
@@ -82,21 +84,28 @@ MADD_SHOWN = {
     6: ("لين", "٤ أو ٦ حركات قبل الهمز، و٢ أو ٤ أو ٦ عند الوقف"), 7: ("متصل عند الوقف", "٦ حركات"),
     8: ("بدل", "٢ أو ٤ أو ٦ حركات"),
 }
+# Qalun (rules/qaloon.toml, madd-lengths): draft lengths, no badal.
+MADD_SHOWN_QALOON = {
+    2: ("منفصل", "حركتان (أو ٤)"), 3: ("متصل", "٤ أو ٥ حركات"), 4: ("لازم", "٦ حركات"),
+    5: ("عارض للسكون", "٢ أو ٤ أو ٦ حركات"), 6: ("لين", "حركتان، و٢ أو ٤ أو ٦ عند الوقف"),
+    7: ("متصل عند الوقف", "٤ أو ٥ حركات، أو ٦"),
+}
 
 
 MISMATCH = []  # words left without a madd line (for the report)
 
 
-def word_madd(s, a, words):
-    """For each word of the ayah: [(position in its sounds, madd class)] for the classes in MADD_SHOWN, from the
+def word_madd(s, a, words, riwayah="warsh"):
+    """For each word of the ayah: [(position in its sounds, madd class)] for the classes shown, from the
     reference entry (sounds of the whole ayah, last word stopped on)."""
-    e = ayah_entry(s, a, words, mushaf="warsh")
+    shown = MADD_SHOWN if riwayah == "warsh" else MADD_SHOWN_QALOON
+    e = ayah_entry(s, a, words, mushaf=riwayah)
     row = [int(x) for x in e["aux"]["madd"]]
     starts = e["o"] + [len(e["p"]) + 1]
     out = []
     for i in range(len(e["o"])):
         seg = range(starts[i], starts[i + 1] - 1)
-        out.append([(j - starts[i], row[j]) for j in seg if row[j] in MADD_SHOWN])
+        out.append([(j - starts[i], row[j]) for j in seg if row[j] in shown])
     return out, e["p"].split("|")
 
 
@@ -109,7 +118,7 @@ def _ar(n):
     return str(n).translate(AR_DIGITS)
 
 
-def scripts(sections, diff_items):
+def scripts(sections, diff_items, riwayah="warsh"):
     """Test recitation scripts (spec §5): for each passage, read correctly; then with some words in Hafs's form and
     one word swapped. Each planned change is at a surah:ayah:word, so a test can be scored. Skipped ayahs, repeats
     and early stops are cut from public recordings instead (step 4)."""
@@ -126,34 +135,41 @@ def scripts(sections, diff_items):
             ds, da, dw = map(int, d["warsh"].split(":"))
             if ds != s or not a0 <= da <= a1:
                 continue
-            warsh = next((f for f in d["forms"] if "warsh" in f["from"]), None)
+            mine = next((f for f in d["forms"] if riwayah in f["from"]), None)
             h = next((f for f in d["forms"] if "hafs" in f["from"]), None)
-            if warsh and h and h["code"] != warsh["code"] and not _side_effect(warsh, h):
-                cands.append(((da, dw), tuple(warsh["rules"]), {
+            if mine and h and h["code"] != mine["code"] and not _side_effect(mine, h, riwayah):
+                cands.append(((da, dw), tuple(mine["rules"]), {
                     "type": "hafs_form", "at": d["warsh"],
                     "read_as": {"text": h["texts"]["hafs"], "said": h["said"], "code": h["code"]},
-                    "instruction": f"اقرأ «{warsh['texts']['warsh']}» كما في مصحف حفص: «{h['texts']['hafs']}»"}))
+                    "instruction": f"اقرأ «{mine['texts'][riwayah]}» كما في مصحف حفص: «{h['texts']['hafs']}»"}))
         hafs = _pick(cands, 5)
         taken = {tuple(map(int, m["at"].split(":")[1:])) for m in hafs}
         swap = next(w for a in ayahs for w in a["words"][1:-1]
-                    if not any(ta == int(w["id"].split(":")[1]) and abs(tw - int(w["id"].split(":")[2])) <= 1
+                    if not _divine_name(w["text"])
+                    and not any(ta == int(w["id"].split(":")[1]) and abs(tw - int(w["id"].split(":")[2])) <= 1
                                for ta, tw in taken))
         changes = sorted(hafs + [{"type": "swap_word", "at": swap["id"],
                                   "instruction": f"ضع مكان «{swap['text']}» كلمة أخرى قريبة منها في المعنى أو اللفظ"}],
                          key=lambda m: tuple(map(int, m["at"].split(":"))))
         for kind, mistakes, what in (
-                ("correct", [], "اقرأ المقطع كما تقرؤه برواية ورش، بلا أخطاء"),
-                ("riwayah", changes, "اقرأ المقطع برواية ورش، إلا هذه الكلمات: اقرأها كما هو مطلوب")):
+                ("correct", [], f"اقرأ المقطع كما تقرؤه برواية {NAME[riwayah]}، بلا أخطاء"),
+                ("riwayah", changes, f"اقرأ المقطع برواية {NAME[riwayah]}، إلا هذه الكلمات: اقرأها كما هو مطلوب")):
             out.append({"id": f"{passage['id']}/{kind}", "kind": kind, "passage": passage, "what": what,
                         "mistakes": mistakes})
     return out
 
 
-def _side_effect(warsh, hafs):
+def _divine_name(word):
+    """Never asked to swap on purpose: the name of Allah (الله، لله، اللهم), «رب» and its forms, «الرحمن», «الرحيم»."""
+    t = letters(word).replace("ٱ", "ا")
+    return "لله" in t or t.lstrip("وفبل").startswith("رب") or "رحم" in t
+
+
+def _side_effect(warsh, hafs, riwayah="warsh"):
     """True when a Warsh/Hafs difference isn't one to read on purpose: the same word in both texts (the difference
     comes from its neighbour, or from Qalun), or the same letters with only a start or stop effect (al-Fatiha's
     numbering puts «الحمد» at an ayah start in Warsh, not in Hafs)."""
-    w, h = warsh["texts"]["warsh"], hafs["texts"]["hafs"]
+    w, h = warsh["texts"][riwayah], hafs["texts"]["hafs"]
     if w == h:
         return True
     same_letters = letters(w).replace("ٱ", "ا") == letters(h).replace("ٱ", "ا")
@@ -205,15 +221,17 @@ def audio_map(hafs, warsh, sample):
     return out
 
 
-def build(texts, rules, version):
-    """The app's documents: ayahs, rules, differences, questions; each with the content version."""
+def build(texts, rules, version, riwayah="warsh", items=None):
+    """The app's documents for a riwayah: ayahs, rules, differences, questions, scripts; each with the content
+    version. Public recordings exist for Warsh only (Qalun's: a download to come, spec §2)."""
     amap = audio_map(texts["hafs"], texts["warsh"], [(s, a0, a1) for s, a0, a1, _ in SAMPLE])
+    shown = MADD_SHOWN if riwayah == "warsh" else MADD_SHOWN_QALOON
     sections = []
     for s, a0, a1, name in SAMPLE:
         ayahs = []
         for a in range(a0, a1 + 1):
-            detail = ayah_detail(texts["warsh"][(s, a)].words, mushaf="warsh")
-            madds, ref_words = word_madd(s, a, texts["warsh"][(s, a)].words)
+            detail = ayah_detail(texts[riwayah][(s, a)].words, mushaf=riwayah)
+            madds, ref_words = word_madd(s, a, texts[riwayah][(s, a)].words, riwayah)
             words = []
             for w, (d, md, rw) in enumerate(zip(detail, madds, ref_words), start=1):
                 if rw != d["sounds"]:  # the reference reads this word differently: show no madd rather than a wrong one
@@ -221,15 +239,29 @@ def build(texts, rules, version):
                     MISMATCH.append(f"{s}:{a}:{w}")
                 words.append({"id": f"{s}:{a}:{w}", "text": d["word"], "code": d["sounds"], "rules": list(d["rules"]),
                               "said": readable(d["sounds"], d["gem"], [j for j, _ in md]),
-                              "madd": [{"at": readable(d["sounds"][max(0, j - 1):j + 1]), "kind": MADD_SHOWN[c][0],
-                                        "counts": MADD_SHOWN[c][1]} for j, c in md]})
+                              "madd": [{"at": readable(d["sounds"][max(0, j - 1):j + 1]), "kind": shown[c][0],
+                                        "counts": shown[c][1]} for j, c in md]})
             audio = []
-            for rid, rname, folder, numbering in RECITERS:
+            for rid, rname, folder, numbering in (RECITERS if riwayah == "warsh" else []):
                 m = amap[numbering][(s, a)]
                 audio.append({"reciter": rid, "name": rname, "files": [f"audio/{rid}/{f}" for f in m["files"]],
                               "covers": [f"{x}:{y}" for x, y in m["covers"]]})
             ayahs.append({"id": f"{s}:{a}", "surah": s, "ayah": a, "words": words, "audio": audio})
         sections.append({"surah": s, "name": name, "from": a0, "to": a1, "ayahs": ayahs})
+    if items is None:
+        items = differences(texts)
+    keep = ("name_ar", "what_ar", "status", "options", "examples")
+    return {
+        "ayahs": {"version": version, "sections": sections},
+        "rules": {"version": version, "rules": {k: {f: r[f] for f in keep if f in r} for k, r in rules.items()}},
+        "differences": {"version": version, "riwayat": ["hafs", "warsh", "qaloon"], "items": items},
+        "questions": {"version": version, "items": QUESTIONS if riwayah == "warsh" else QUESTIONS_QALOON},
+        "scripts": {"version": version, "items": scripts(sections, items, riwayah)},
+    }
+
+
+def differences(texts):
+    """The list of differences (shared by every riwayah's content)."""
     items = []
     for n, forms in enumerate(collect(texts), start=1):
         items.append({
@@ -237,21 +269,14 @@ def build(texts, rules, version):
             "forms": [{"text": " / ".join(sorted({v[1] for _, v in srcs})), "said": readable(sound), "code": sound,
                        "from": [k for k, _ in srcs], "texts": {k: v[1] for k, v in srcs}, "rules": sorted({r for _, v in srcs for r in v[3]})}
                       for sound, srcs in distinct_forms(forms).items()]})
-    keep = ("name_ar", "what_ar", "status", "options", "examples")
-    return {
-        "ayahs": {"version": version, "sections": sections},
-        "rules": {"version": version, "rules": {k: {f: r[f] for f in keep if f in r} for k, r in rules.items()}},
-        "differences": {"version": version, "riwayat": ["hafs", "warsh", "qaloon"], "items": items},
-        "questions": {"version": version, "items": QUESTIONS},
-        "scripts": {"version": version, "items": scripts(sections, items)},
-    }
+    return items
 
 
-def build_qaloon(warsh_docs, version):
-    """Qalun's documents. For now the differences table (shared) and Qalun's questions; its words, rules and passages
-    come once Qalun's rules are drafted in the phonemizer."""
-    return {"differences": {**warsh_docs["differences"], "version": version},
-            "questions": {"version": version, "items": QUESTIONS_QALOON}}
+def build_qaloon(texts, rules, version, warsh_docs):
+    """Qalun's documents: the Qalun text read in Qalun; rules: the shared ones (rules/warsh.toml) and Qalun's own
+    (rules/qaloon.toml); the same differences as Warsh's content. `rules`: {"warsh": ..., "qaloon": ...}."""
+    own = {**{k: r for k, r in rules["warsh"].items() if r["riwayah"] == "shared"}, **rules["qaloon"]}
+    return build(texts, own, version, "qaloon", warsh_docs["differences"]["items"])
 
 
 def content_version(root):
@@ -267,10 +292,13 @@ def main(hafs_path, warsh_path, qaloon_path, rules_path, audio_dir, out_dir):
     texts = {"hafs": load_kfgqpc(hafs_path), "warsh": load_kfgqpc(warsh_path), "qaloon": load_kfgqpc(qaloon_path)}
     with open(rules_path, "rb") as f:
         rules = tomllib.load(f)["rules"]
+    with open(os.path.join(os.path.dirname(rules_path), "qaloon.toml"), "rb") as f:
+        rules_qaloon = tomllib.load(f)["rules"]
     version = content_version(root)
     docs = build(texts, rules, version)
     root_dir, out_dir = out_dir, os.path.join(out_dir, "warsh")
-    for riwayah, ds in (("warsh", docs), ("qaloon", build_qaloon(docs, version))):
+    qaloon = build_qaloon(texts, {"warsh": rules, "qaloon": rules_qaloon}, version, docs)
+    for riwayah, ds in (("warsh", docs), ("qaloon", qaloon)):
         os.makedirs(os.path.join(root_dir, riwayah), exist_ok=True)
         for name, doc in ds.items():
             with open(os.path.join(root_dir, riwayah, f"{name}.json"), "w", encoding="utf-8") as f:
