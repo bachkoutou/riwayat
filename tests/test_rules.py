@@ -19,6 +19,10 @@ class RulesFile(unittest.TestCase):
         used |= {"opening-letters", "waqf"}
         self.assertEqual(used - set(self.rules), set())
 
+    def test_every_rule_is_explained_in_arabic_for_the_reciters(self):
+        for rid, r in self.rules.items():
+            self.assertRegex(r.get("what_ar", ""), "[\u0621-\u064a]", rid)
+
     def test_every_rule_has_a_status(self):
         for rid, r in self.rules.items():
             self.assertIn(r["status"], ("draft", "confirmed"), rid)

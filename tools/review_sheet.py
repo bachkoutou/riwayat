@@ -54,7 +54,7 @@ def main(warsh_path, rules_path, out_path):
             for w, d in enumerate(detail, start=1):
                 wid = f"{s}:{a}:{w}"
                 tags = "".join(
-                    f'<span class="rule" title="{html.escape(rules[r]["what"])}">{html.escape(rules[r]["name_ar"])}</span>'
+                    f'<span class="rule" title="{html.escape(rules[r].get("what_ar", rules[r]["what"]))}">{html.escape(rules[r]["name_ar"])}</span>'
                     for r in d["rules"] if r in rules)
                 words.append(f"""
       <div class="word" data-id="{wid}">

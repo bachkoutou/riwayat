@@ -63,6 +63,15 @@ def in_sample(ref):
 
 def main(hafs_path, warsh_path, qaloon_path, out_csv, out_html):
     texts = {"hafs": load_kfgqpc(hafs_path), "warsh": load_kfgqpc(warsh_path), "qaloon": load_kfgqpc(qaloon_path)}
+    rows = collect(texts)
+    write_csv(rows, out_csv)
+    write_html(rows, out_html)
+    print(f"{len(rows)} differences -> {out_csv}, {out_html}")
+
+
+def collect(texts):
+    """Each Warsh word of the sample whose sounds differ across the three texts (or that one text lacks):
+    [{"hafs": (ref, text, sounds, rules) or None, "warsh": ..., "qaloon": ...}]."""
     rows = []
     for s, _, _ in SAMPLE:
         h = surah_words(texts["hafs"], s, "hafs")
@@ -79,9 +88,7 @@ def main(hafs_path, warsh_path, qaloon_path, out_csv, out_html):
             sounds = {k: v[2] for k, v in forms.items() if v}
             if len(set(sounds.values())) > 1 or len(sounds) < 3:
                 rows.append(forms)
-    write_csv(rows, out_csv)
-    write_html(rows, out_html)
-    print(f"{len(rows)} differences -> {out_csv}, {out_html}")
+    return rows
 
 
 def distinct_forms(forms):

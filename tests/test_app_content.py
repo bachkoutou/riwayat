@@ -1,0 +1,101 @@
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from app_content import audio_map, build  # noqa: E402
+
+WARSH = os.path.join(ROOT, "data", "raw", "kfgqpc", "warshData_v10.json")
+HAFS = os.path.join(ROOT, "data", "raw", "kfgqpc", "hafsData_v18.json")
+QALOON = os.path.join(ROOT, "data", "raw", "kfgqpc", "QaloonData_v10.json")
+RULES = os.path.join(ROOT, "rules", "warsh.toml")
+
+
+@unittest.skipUnless(os.path.exists(WARSH) and os.path.exists(HAFS), "KFGQPC texts not downloaded (data/raw/)")
+class AudioMap(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from phonemizer.text import load_kfgqpc
+        cls.hafs, cls.warsh = load_kfgqpc(HAFS), load_kfgqpc(WARSH)
+        cls.map = audio_map(cls.hafs, cls.warsh, [(1, 1, 7), (2, 1, 32), (20, 1, 24)])
+
+    def test_files_in_warsh_numbering_are_taken_as_they_are(self):
+        self.assertEqual(self.map["madani"][(2, 1)], {"files": ["002001.mp3"], "covers": [(2, 1)]})
+
+    def test_hafs_numbering_joins_two_files_for_one_warsh_ayah(self):
+        # Warsh 2:1 «الم ذلك الكتاب …» is Hafs 2:1 and 2:2
+        self.assertEqual(self.map["hafs"][(2, 1)], {"files": ["002001.mp3", "002002.mp3"], "covers": [(2, 1)]})
+
+    def test_one_hafs_file_covering_two_warsh_ayahs_says_so(self):
+        # Hafs 1:7 «صراط الذين أنعمت عليهم غير …» is all of Warsh 1:6 and 1:7
+        self.assertEqual(self.map["hafs"][(1, 7)], {"files": ["001007.mp3"], "covers": [(1, 6), (1, 7)]})
+        self.assertEqual(self.map["hafs"][(1, 6)], {"files": ["001007.mp3"], "covers": [(1, 6), (1, 7)]})
+        self.assertEqual(self.map["hafs"][(1, 5)], {"files": ["001006.mp3"], "covers": [(1, 5)]})
+
+    def test_the_basmala_file_belongs_to_no_warsh_ayah_of_al_fatiha(self):
+        self.assertEqual(self.map["hafs"][(1, 1)], {"files": ["001002.mp3"], "covers": [(1, 1)]})
+
+    def test_every_warsh_ayah_of_the_sample_has_audio(self):
+        for numbering in ("madani", "hafs"):
+            self.assertEqual(len(self.map[numbering]), 7 + 32 + 24)
+
+
+@unittest.skipUnless(os.path.exists(WARSH) and os.path.exists(HAFS) and os.path.exists(QALOON),
+                     "KFGQPC texts not downloaded (data/raw/)")
+class Content(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import tomllib
+        from phonemizer.text import load_kfgqpc
+        texts = {"hafs": load_kfgqpc(HAFS), "warsh": load_kfgqpc(WARSH), "qaloon": load_kfgqpc(QALOON)}
+        with open(RULES, "rb") as f:
+            rules = tomllib.load(f)["rules"]
+        cls.docs = build(texts, rules, "test-version")
+
+    def ayah(self, ref):
+        return next(a for sec in self.docs["ayahs"]["sections"] for a in sec["ayahs"] if a["id"] == ref)
+
+    def test_every_document_carries_the_content_version(self):
+        for name, doc in self.docs.items():
+            self.assertEqual(doc["version"], "test-version", name)
+
+    def test_a_word_shows_the_text_how_it_is_said_and_its_rules(self):
+        w = self.ayah("1:1")["words"][0]
+        self.assertEqual(w["id"], "1:1:1")
+        self.assertEqual(w["said"], "ءَلْحَمْدُ")
+        self.assertIn("wasl-start", w["rules"])
+
+    def test_each_ayah_has_the_three_reciters_with_what_their_files_cover(self):
+        audio = self.ayah("1:6")["audio"]
+        self.assertEqual([a["reciter"] for a in audio], ["abdulbasit", "aldosary", "aljazaery"])
+        self.assertEqual(audio[0]["files"], ["audio/abdulbasit/001006.mp3"])
+        self.assertEqual(audio[1]["files"], ["audio/aldosary/001007.mp3"])
+        self.assertEqual(audio[1]["covers"], ["1:6", "1:7"])
+
+    def test_the_sample_has_102_ayahs_and_910_words(self):
+        ayahs = [a for sec in self.docs["ayahs"]["sections"] for a in sec["ayahs"]]
+        self.assertEqual(len(ayahs), 102)
+        self.assertEqual(sum(len(a["words"]) for a in ayahs), 910)
+
+    def test_rules_are_in_arabic_with_their_status(self):
+        r = self.docs["rules"]["rules"]["naql"]
+        self.assertTrue(r["name_ar"] and r["what_ar"])
+        self.assertEqual(r["status"], "draft")
+
+    def test_differences_list_each_form_with_its_texts(self):
+        items = self.docs["differences"]["items"]
+        self.assertEqual(len(items), 148)
+        for item in items:
+            self.assertTrue(item["forms"])
+            for form in item["forms"]:
+                self.assertTrue(set(form["from"]) <= {"hafs", "warsh", "qaloon"})
+
+    def test_questions_are_numbered_and_in_arabic(self):
+        qs = self.docs["questions"]["items"]
+        self.assertEqual(len({q["id"] for q in qs}), len(qs))
+        self.assertGreaterEqual(len(qs), 6)
+
+
+if __name__ == "__main__":
+    unittest.main()
