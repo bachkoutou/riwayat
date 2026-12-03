@@ -422,7 +422,7 @@ async function recordList() {
   for (const s of scripts.items) (byPassage[s.passage.id] ||= { title: s.passage.title, items: [] }).items.push(s);
   view.innerHTML = `<h1>تسجيل تلاوات الاختبار</h1>
     <div class="note">يُستحب أن تكونوا على وضوء. اختاروا مكانًا هادئًا، وأمسكوا الهاتف على بُعد شبر تقريبًا. كل تسجيل مقطع قصير،
-      يُقرأ موصولًا من أوله إلى آخره كما تقرؤونه عادةً. نبدأ بالقراءة الصحيحة.</div>
+      يُقرأ موصولًا من أوله إلى آخره في تسجيل واحد، كما تقرؤونه عادةً (ابدؤوا بالاستعاذة والبسملة إن كانت عادتكم). نبدأ بالقراءة الصحيحة.</div>
     ${guideLink}
     ${Object.values(byPassage).map((p) => `<h2>${esc(p.title)}</h2>${p.items.map((s) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/record/${encodeURIComponent(s.id)}">
       ${latest("record", s.id) ? "✓ " : ""}${KIND[s.kind]}</a>`).join("")}`).join("")}`;
