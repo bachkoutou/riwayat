@@ -210,6 +210,7 @@ async function home() {
   ];
   view.innerHTML = `<h1>السلام عليكم${me.name ? " " + esc(me.name) : ""}</h1>
     ${riwayahChoice()}
+    ${installBox(true)}
     ${GUIDE()}
     <div class="jobs">${jobs.map(([href, t, d, c]) => href === null ? `<div class="card muted"><b>${t}</b><br>${d}</div>` : `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
     <div class="menu">
@@ -225,6 +226,7 @@ async function home() {
   if (Object.keys(mine).length < 20 || localStorage.getItem("riwayat-guide-open") === "1") $("#guide").open = true;
   localStorage.removeItem("riwayat-guide-open");
   view.querySelectorAll("[data-riw]").forEach((b) => b.onclick = () => { setRiwayah(b.dataset.riw); home(); });
+  wireInstall(home);
   $("#riwset")?.addEventListener("click", riwayahSettings);
   view.querySelectorAll("[data-w]").forEach((b) => b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent += ": اضغطوا مرة أخرى للتأكيد"; return; }
@@ -535,6 +537,33 @@ async function recordView(id) {
 }
 
 // Job 4.
+// Add to the home screen: Android's own prompt when the browser offers it, else the steps for iPhone (Safari) and
+// Android (Chrome). Not shown once the app is opened from its icon.
+let installPrompt = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
+addEventListener("appinstalled", () => { installPrompt = null; localStorage.setItem("riwayat-install-hide", "1"); });
+const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function installBox(dismissable) {
+  if (installed()) return dismissable ? "" : `<div class="card install"><b>✓ التطبيق على الشاشة الرئيسية</b></div>`;
+  if (dismissable && localStorage.getItem("riwayat-install-hide")) return "";
+  const steps = isIOS()
+    ? ["افتحوا التطبيق في Safari.", "اضغطوا زر المشاركة ⎋ (أو ⋯ ثم «مشاركة»).", "اختاروا «إضافة إلى الشاشة الرئيسية»، ثم افتحوه من أيقونته."]
+    : ["افتحوا التطبيق في Chrome.", "اضغطوا ⋮ في أعلى الشاشة.", "اختاروا «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق»، ثم افتحوه من أيقونته."];
+  return `<div class="card install" id="install"><b>ضعوا التطبيق على الشاشة الرئيسية</b>
+    <p class="muted small">يُفتح من أيقونته كأي تطبيق، بلا شريط المتصفح. أول مرة تُدخلون بريدكم والرمز من جديد.</p>
+    ${installPrompt ? `<button class="primary" id="install-now">ثبّتوا التطبيق</button>` : `<ol class="isteps">${steps.map((s) => `<li>${s}</li>`).join("")}</ol>`}
+    ${dismissable ? `<button class="small-btn" id="install-hide">لاحقًا</button>` : ""}</div>`;
+}
+function wireInstall(again) {
+  $("#install-now")?.addEventListener("click", async () => {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => null);
+    installPrompt = null; again();
+  });
+  $("#install-hide")?.addEventListener("click", () => { localStorage.setItem("riwayat-install-hide", "1"); $("#install").remove(); });
+}
+
 const SHARE_ICON = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" /></svg>`;
 // About (as in Tilawati): what the app is, share the project page, feedback on GitHub, the author, the version.
 const PAGE = "https://bachkoutou.github.io/riwayat/", REPO = "https://github.com/bachkoutou/riwayat";
@@ -551,6 +580,7 @@ async function aboutView() {
       <a class="pill" href="${REPO}/issues/new?template=bug.yml" target="_blank" rel="noopener">🐞 أبلغوا عن مشكلة</a>
     </div>
     <p class="muted small center">على GitHub، بحساب فيه، وصفحاته علنية. أما تصحيح كلمة أو قاعدة فمكانه هذا التطبيق.</p>
+    ${installBox(false)}
     <div class="menu">
       <a href="${PAGE}" target="_blank" rel="noopener">صفحة المشروع: الفكرة والخطوات</a>
       <a href="${REPO}" target="_blank" rel="noopener">الشيفرة على GitHub</a>
@@ -559,6 +589,7 @@ async function aboutView() {
     <p class="muted small center">مبني على <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener">Tilawa</a> (MIT، والنموذج CC BY 4.0) و<a href="https://github.com/obadx/quran-transcript" target="_blank" rel="noopener">quran-transcript</a> (MIT).
       نص الروايتين من مجمع الملك فهد، والتلاوات من EveryAyah.</p>
     <p class="muted small center" dir="ltr">${esc(contentVersion() || "")}</p>`;
+  wireInstall(aboutView);
   const note = $("#share-note");
   const show = (t, ms) => { note.textContent = t; note.hidden = false; setTimeout(() => { note.hidden = true; }, ms); };
   const copy = () => navigator.clipboard?.writeText(PAGE).then(() => show("نُسخ الرابط. ألصقوه حيث شئتم.", 3000), () => show("انسخوا هذا الرابط: " + PAGE, 15000))
