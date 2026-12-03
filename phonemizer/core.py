@@ -188,7 +188,7 @@ def _mushaf_marks(u: Unit, i: int, mushaf: str, before: list[Unit]) -> None:
         u.wasl = True
         return
     if initial_alif and u.vowel and not u.shadda:
-        u.naql = True  # «ق\u064Eد\u064E ا\u064Eف\u0652ل\u064Eح\u064E»: the hamza is dropped and its vowel moved to the letter before
+        u.naql = True  # «قَدَ اَفْلَحَ»: the hamza is dropped and its vowel moved to the letter before
         return
     if "\u06EA" in m:
         u.imala = True
@@ -247,7 +247,7 @@ def _wasl_start_vowel(units: list[Unit], mushaf: str) -> str:
 
 
 def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, mushaf: str,
-                prev: list[Unit] | None = None) -> str:
+                prev: list[Unit] | None = None, notes: list[str] | None = None) -> str:
     """The sounds of one word read in wasl (connected to `nxt`, the next word's units, if any)."""
     out: list[str] = []
     after_tanwin = False
@@ -256,21 +256,25 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
         follow = units[idx + 1] if idx + 1 < len(units) else None
         if u.wasl:
             if first and idx == 0:
+                _note(notes, "wasl-start")
                 out += ["ء", _wasl_start_vowel(units, mushaf)]
             continue
         if u.silent:
             continue
         if u.naql:
+            _note(notes, "naql" if not first else "naql-at-ayah-start")
             if first:
                 out += ["ء", u.vowel]  # at the start of an ayah the hamza is said
             continue
         base = u.base
         if mushaf == "warsh" and idx == 0 and base == "ا" and not u.marks and prev and _ends_with_hamza(prev):
-            out += [TASHEEL, prev[-1].vowel or "a"]  # 2:30 «ه\u064E\u0670\u0653ؤ\u064Fل\u064Eآء\u0650 ان»: two hamzas meet (draft: one wajh)
+            _note(notes, "two-hamzas-across-words")
+            out += [TASHEEL, prev[-1].vowel or "a"]  # 2:30 «هَٰٓؤُلَآءِ ان»: two hamzas meet (draft: one wajh)
             continue
         if u.soft and base == "ا":
+            _note(notes, "tasheel")
             out += [TASHEEL, LONG["e" if u.imala else "a"] if u.long_after else (u.vowel or "a")]
-            continue  # «ء\u064Eا\u0670\u06ECم\u064Eنت\u064Fم»: a softened hamza (draft)
+            continue  # «ءَاٰ۬مَنتُم»: a softened hamza (draft)
         if base in ("و", "ي", "ى", DOTLESS_YA) and u.long_after and not u.vowel and not u.shadda:
             if out and out[-1] in ("a", IMALA_SHORT):
                 out[-1] = LONG[out[-1]]  # «الصلوٰة»: the waw isn't said; the small alif makes the fatha long
@@ -281,7 +285,8 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                 if after_tanwin:
                     continue
                 if mushaf == "warsh" and base == "ا" and follow is not None and follow.sukun:
-                    continue  # «ا\u064E\u06ECل\u064Eاس\u0652م\u064Eآء\u064E»: an alif before a sukun isn't a long vowel (the hamza dropped by naql)
+                    _note(notes, "naql-al-short")
+                    continue  # «اَ۬لَاسْمَآءَ»: an alif before a sukun isn't a long vowel (the hamza dropped by naql)
                 if out and out[-1] in ("a", IMALA_SHORT):
                     out[-1] = LONG[out[-1]]
                 continue
@@ -301,26 +306,34 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             merged = (follow is not None and follow.shadda) or (
                 follow is None and nxt and _first_unit_doubled(nxt))
             if base == "ن" and u.iqlab:
+                _note(notes, "iqlab")
                 out.append("م")
                 continue
             if merged:
+                _note(notes, "idgham")
                 continue
             if base == "ن" and follow is None and nxt_letter in IDGHAM_GHUNNA | IDGHAM_PLAIN:
+                _note(notes, "idgham")
                 continue  # idgham across words: the text doesn't always double the next letter
             if base == "ن" and nxt_letter in IKHFA:
+                _note(notes, "ikhfa")
                 out.append("ں")
                 continue
             if base == "ل" and idx > 0 and units[idx - 1].wasl and nxt_unit is not None and nxt_unit.shadda:
+                _note(notes, "sun-lam")
                 continue
             if base == "ل" and follow is not None and follow.base == "ه" and "لله" in letters:
+                _note(notes, "allah-lam")
                 out += ["ل", "A"]  # 1:1 (Warsh): the doubled lam of the name of Allah, written without shadda
                 continue
             if (base == "ل" and idx > 0 and units[idx - 1].wasl and follow is not None
                     and not follow.shadda and not follow.sukun):
-                out += ["ل", "a"]  # «ا\u064E\u06ECلذ\u0650ين\u064E», «ال\u064E\u0651ت\u0650ي»: the doubled lam the Warsh text leaves unmarked
+                _note(notes, "alladhina-lam")
+                out += ["ل", "a"]  # «اَ۬لذِينَ», «الَّتِي»: the doubled lam the Warsh text leaves unmarked
                 continue
         if u.sukun and follow is None and nxt and _first_unit_doubled(nxt):
-            continue  # 2:7 (Warsh): «م\u064Eن\u0652 ي\u064E\u0651ق\u064Fول\u064F», the text keeps the sukun but doubles the next letter: idgham
+            _note(notes, "idgham")
+            continue  # 2:7 (Warsh): «مَنْ يَّقُولُ», the text keeps the sukun but doubles the next letter: idgham
         after_tanwin = False
         if base in HAMZAS and u.madda and not u.vowel:
             out += ["ء", "A"]  # «ٱلۡأٓخِرَة»: hamza + long aa
@@ -328,15 +341,19 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
         out.append(_consonant(base))
         v = u.vowel
         if v == "a" and u.imala:
-            v = IMALA_SHORT  # «ر\u06EAء\u06EAا», «م\u064Fوس\u06EAى\u0670»: imala / taqlil (draft: one sound for both degrees)
+            _note(notes, "imala")
+            v = IMALA_SHORT  # «ر۪ء۪ا», «مُوس۪ىٰ»: imala / taqlil (draft: one sound for both degrees)
         if v:
             if u.long_after or _allah_lam(letters, idx, u):
+                _note(notes, "silat-mim") if base == "م" and v == "u" else None
                 out.append(LONG[v])
             else:
                 out.append(v)
         elif u.long_after and base not in HAMZAS:
+            _note(notes, "imala") if u.imala else None
             out.append(IMALA_LONG if u.imala else "A")
         if u.iqlab and not u.tanwin and base != "ن":
+            _note(notes, "iqlab")
             out.append("م")  # tanwin turned into m before b, written as a vowel and a small mim
             after_tanwin = True
             continue
@@ -346,20 +363,30 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
             if u.iqlab:
                 out.append("م")
             elif nxt is not None and nxt[0].naql:
-                out += ["ن", nxt[0].vowel]  # «ب\u0650ق\u064Eب\u064Eس\u064D ا\u064Eو\u064E»: naql onto the tanwin's noon
+                _note(notes, "naql-onto-tanwin")
+                out += ["ن", nxt[0].vowel]  # «بِقَبَسٍ اَوَ»: naql onto the tanwin's noon
             elif nxt is not None and _starts_with_wasl(nxt):
+                _note(notes, "tanwin-before-wasl")
                 out += ["ن", "i"]  # 2:61: the tanwin's noon takes a kasra before hamzat al-wasl
             elif u.tanwin_merged and nxt is not None:
                 nl = _first_sound_letter(nxt)
                 if nl in IKHFA:
+                    _note(notes, "ikhfa")
                     out.append("ں")
                 # idgham: nothing; the next letter is doubled
             else:
                 out.append("ن")
     # A long vowel at the end of a word shortens before hamzat al-wasl (two sukuns meet).
     if nxt is not None and _starts_with_wasl(nxt) and out and out[-1] in SHORT:
+        _note(notes, "madd-shortened-before-wasl")
         out[-1] = SHORT[out[-1]]
     return "".join(out)
+
+
+def _note(notes: list[str] | None, rule: str) -> None:
+    """Record that a rule (an id in rules/warsh.toml) shaped this word, for the review sheet."""
+    if notes is not None and rule not in notes:
+        notes.append(rule)
 
 
 def _ends_with_hamza(units: list[Unit]) -> bool:
@@ -404,7 +431,7 @@ def waqf_form(wasl: str, units: list[Unit]) -> str:
     if last.base == "ة" and s.endswith("ت"):
         s = s[:-1] + "ه"
     if s.endswith("iي") and not last.shadda:
-        s = s[:-2] + "I"  # 20:13: «ل\u0650ذ\u0650ك\u0652ر\u0650ي\u064E» stopped on: a long ii
+        s = s[:-2] + "I"  # 20:13: «لِذِكْرِيَ» stopped on: a long ii
     elif s.endswith("uو") and not last.shadda:
         s = s[:-2] + "U"
     return s
@@ -435,16 +462,26 @@ def opening_letters(units: list[Unit]) -> str | None:
 
 def ayah_sounds(words: list[str], *, mushaf: str) -> list[str]:
     """The sounds of each word of an ayah read continuously, the last word in its stopping form."""
+    return [d["sounds"] for d in ayah_detail(words, mushaf=mushaf)]
+
+
+def ayah_detail(words: list[str], *, mushaf: str) -> list[dict]:
+    """For each word: its text, its sounds, and the ids of the rules that shaped them (see rules/warsh.toml).
+    Features the text spells or marks itself (silent letters, written long vowels) aren't listed as rules."""
     parsed = [parse_word(w, mushaf) for w in words]
     out = []
     for i, units in enumerate(parsed):
         nxt = parsed[i + 1] if i + 1 < len(parsed) else None
+        notes: list[str] = []
         named = opening_letters(units) if i == 0 else None
         if named is not None:
-            out.append(named)
+            out.append({"word": words[i], "sounds": named, "rules": ["opening-letters"]})
             continue
-        s = word_sounds(units, first=i == 0, nxt=nxt, mushaf=mushaf, prev=parsed[i - 1] if i else None)
+        s = word_sounds(units, first=i == 0, nxt=nxt, mushaf=mushaf, prev=parsed[i - 1] if i else None, notes=notes)
         if nxt is None:
-            s = waqf_form(s, units)
-        out.append(s)
+            stopped = waqf_form(s, units)
+            if stopped != s:
+                notes.append("waqf")
+            s = stopped
+        out.append({"word": words[i], "sounds": s, "rules": notes})
     return out

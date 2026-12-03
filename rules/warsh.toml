@@ -1,0 +1,229 @@
+# The reading rules the phonemizer applies, for Warsh (and the rules it shares with Hafs).
+#
+# Every rule is Claude's DRAFT until a reciter confirms it. When one does, set
+#   status = "confirmed", confirmed_by = "<reciter's chosen name or initials>", confirmed_on = "YYYY-MM-DD"
+# and note any correction in `notes`. `options` lists the ways of reading (awjuh) the reciters may accept: each
+# accepted option becomes an accepted form of the word, never a mistake.
+#
+# `found_by` says how the phonemizer knows where the rule applies:
+#   "mark"      a mark of the KFGQPC Warsh text (see docs/rules/marks.md)
+#   "spelling"  the KFGQPC text already spells the word as read (nothing to compute)
+#   "context"   the letters around (computed in phonemizer/core.py)
+#   "todo"      not done yet
+
+# ---------------------------------------------------------------- shared with Hafs (checked against Tilawa's ref)
+
+[rules.wasl-start]
+riwayah = "shared"
+name_ar = "البدء بهمزة الوصل"
+name_en = "Starting an ayah on hamzat al-wasl"
+what = "Said as a hamza with a: before «ال»; u if the third letter has a damma; otherwise i. The vowel the Warsh text writes on hamzat al-wasl is the previous word's last vowel (where to connect), not the starting vowel."
+found_by = "context"
+examples = ["1:1 اِ۬لْحَمْدُ", "1:5 اُ۪هْدِنَا"]
+status = "draft"
+
+[rules.sun-lam]
+riwayah = "shared"
+name_ar = "اللام الشمسية"
+name_en = "The lam of al- merged into a sun letter"
+what = "The lam of «ال» isn't said before a sun letter; that letter is doubled."
+found_by = "context"
+examples = ["1:2 اَ۬لرَّحْمَٰنِ"]
+status = "draft"
+
+[rules.alladhina-lam]
+riwayah = "warsh"
+name_ar = "لام الذي والذين والتي"
+name_en = "The doubled lam of alladhi, alladhina, allati"
+what = "The Warsh text writes the lam without a shadda or vowel; it is said doubled, with a fatha."
+found_by = "context"
+examples = ["2:2 اَ۬لذِينَ"]
+status = "draft"
+
+[rules.allah-lam]
+riwayah = "shared"
+name_ar = "لام اسم الجلالة"
+name_en = "The lam of the name of Allah"
+what = "Doubled, with a long aa the text doesn't write. The Warsh text writes «لِلهِ» without a shadda."
+found_by = "context"
+examples = ["1:1 لِلهِ"]
+status = "draft"
+
+[rules.madd-shortened-before-wasl]
+riwayah = "shared"
+name_ar = "حذف حرف المد لالتقاء الساكنين"
+name_en = "A long vowel shortened before hamzat al-wasl"
+what = "A word ending in a long vowel, before a word starting with hamzat al-wasl, ends with the short vowel."
+found_by = "context"
+examples = ["2:13 لَقُواْ اُ۬لذِينَ"]
+status = "draft"
+
+[rules.ikhfa]
+riwayah = "shared"
+name_ar = "الإخفاء"
+name_en = "Noon or tanwin hidden (nasal) before the ikhfa letters"
+what = "Said as the nasal sound (ں) before ت ث ج د ذ ز س ش ص ض ط ظ ف ق ك."
+found_by = "context"
+examples = ["2:5 تُنذِرْهُمْ"]
+status = "draft"
+
+[rules.idgham]
+riwayah = "shared"
+name_ar = "الإدغام"
+name_en = "A letter merged into the next"
+what = "Noon or tanwin before ي ن م و ل ر, or a letter before the same (or a close) letter: it isn't said, the next is doubled. The Warsh text sometimes keeps the sukun but doubles the next letter («مَنْ يَّقُولُ»)."
+found_by = "context"
+examples = ["2:7 مَنْ يَّقُولُ"]
+status = "draft"
+
+[rules.iqlab]
+riwayah = "shared"
+name_ar = "الإقلاب"
+name_en = "Noon or tanwin turned into m before b"
+what = "Marked by a small mim."
+found_by = "mark"
+examples = ["76:2 سَمِيعاَۢ بَصِيراً"]
+status = "draft"
+
+[rules.tanwin-before-wasl]
+riwayah = "shared"
+name_ar = "كسر نون التنوين قبل همزة الوصل"
+name_en = "The tanwin's noon takes a kasra before hamzat al-wasl"
+what = "To avoid two sukuns: «خَيْرٌ اِ۪هْبِطُوا» → khayrunihbiṭū."
+found_by = "context"
+examples = []
+status = "draft"
+
+[rules.opening-letters]
+riwayah = "shared"
+name_ar = "الحروف المقطعة"
+name_en = "The opening letters"
+what = "Said by their names (ألف لام ميم). The Warsh text vowels them (أَلَٓمِّٓ) and marks imala on the ha of «طه»."
+found_by = "context"
+examples = ["2:1 أَلَٓمِّٓ", "20:1 طَه۪"]
+options = ["ha of طه: imala kubra (draft) or another degree"]
+status = "draft"
+
+[rules.waqf]
+riwayah = "shared"
+name_ar = "الوقف على آخر الآية"
+name_en = "The stopping form at the end of an ayah"
+what = "The last vowel and tanwin dropped; tanwin fath gives aa; ta marbuta becomes h; the pronoun's long vowel dropped; a ya or waw with a vowel after its own vowel becomes long."
+found_by = "context"
+examples = ["20:13 لِذِكْرِيَ"]
+options = ["rawm and ishmam (not modelled yet)"]
+status = "draft"
+
+# ---------------------------------------------------------------- Warsh
+
+[rules.naql]
+riwayah = "warsh"
+name_ar = "النقل"
+name_en = "Naql: the hamza dropped, its vowel moved to the consonant before"
+what = "The Warsh text writes the word with a bare alif carrying the vowel (اَفْلَحَ); when the previous word ends in a consonant, the text already writes the moved vowel on it (قَدَ)."
+found_by = "spelling"
+examples = ["23:1 قَدَ اَفْلَحَ", "2:13 خَلَوِ اِ۪لَيٰ"]
+status = "draft"
+
+[rules.naql-onto-tanwin]
+riwayah = "warsh"
+name_ar = "النقل إلى التنوين"
+name_en = "Naql onto a tanwin"
+what = "The moved vowel goes on the tanwin's noon: «عَذَابٌ اَلِيمٌ» → ʿadhābunalīm."
+found_by = "context"
+examples = ["2:9 عَذَابٌ اَلِيمٌ", "20:9 بِقَبَسٍ اَوَ", "76:2 نُّطْفَةٍ اَمْشَاجٖ"]
+status = "draft"
+
+[rules.naql-at-ayah-start]
+riwayah = "warsh"
+name_ar = "البدء بكلمة فيها نقل"
+name_en = "Starting an ayah on a word with naql"
+what = "Read alone (after a stop), the hamza is said: «اِنَّا» → ʾinnā."
+found_by = "context"
+examples = ["76:2 اِنَّا"]
+options = ["reading the ayah joined to the one before: naql applies (not modelled yet)"]
+status = "draft"
+
+[rules.naql-al-short]
+riwayah = "warsh"
+name_ar = "النقل في لام التعريف"
+name_en = "Naql in al-: short or long"
+what = "«الَاسْمَاء» and «الَاخِرَة» are written alike; before a sukun the vowel is short (lasmāʾ), otherwise long (lākhira)."
+found_by = "context"
+examples = ["2:30 اَ۬لَاسْمَآءَ", "2:3 وَبِالَاخِرَةِ"]
+status = "draft"
+
+[rules.imala]
+riwayah = "warsh"
+name_ar = "الإمالة والتقليل"
+name_en = "Imala and taqlil (the vowel between a and i)"
+what = "Marked by a low dot under the letter. Sounds e (short) and E (long). For now one sound for both degrees (taqlil, and the few words with imala kubra); the reciters say whether learners must tell them apart."
+found_by = "mark"
+examples = ["20:8 مُوس۪ىٰ", "53:1 هَو۪ىٰ", "2:18 بِالْكٰ۪فِرِينَ", "20:9 ر۪ء۪ا"]
+options = ["taqlil (most words)", "imala kubra (few words)", "fath where the reciters accept it (e.g. at waqf in some words)"]
+status = "draft"
+
+[rules.tasheel]
+riwayah = "warsh"
+name_ar = "التسهيل"
+name_en = "The softened hamza (between hamza and its vowel)"
+what = "Marked by a filled dot above, mid-word on an alif. Sound ٴ."
+found_by = "mark"
+examples = ["7:122 ءَاٰ۬مَنتُم"]
+options = ["tasheel", "ibdal (where the reciters accept it)"]
+status = "draft"
+
+[rules.two-hamzas-across-words]
+riwayah = "warsh"
+name_ar = "الهمزتان من كلمتين"
+name_en = "Two hamzas across two words"
+what = "When two hamzas meet across words with the same vowel, Warsh softens or changes the second. The KFGQPC text writes the second word bare («ان»); the phonemizer gives only tasheel for now."
+found_by = "context"
+examples = ["2:30 هَٰٓؤُلَآءِ ان"]
+options = ["tasheel", "ibdal as a long vowel (madd)", "the exact options per vowel pair: for the reciters"]
+status = "draft"
+
+[rules.silat-mim]
+riwayah = "warsh"
+name_ar = "صلة ميم الجمع"
+name_en = "The plural mim's vowel (silah)"
+what = "Before a hamza, the plural mim takes a long u. The text writes it (small waw)."
+found_by = "mark"
+examples = ["2:5 عَلَيْهِمُۥٓ ءَآنذَرْتَهُمُۥٓ"]
+status = "draft"
+
+[rules.ibdal]
+riwayah = "warsh"
+name_ar = "الإبدال"
+name_en = "A hamza changed into a long vowel or a letter"
+what = "Spelled in the text: «يُومِنُونَ», «فَاتُواْ», «ءَآنذَرْتَهُمْ», «لِيَلَّا»."
+found_by = "spelling"
+examples = ["2:2 يُومِنُونَ", "2:22 فَاتُواْ", "2:5 ءَآنذَرْتَهُمُۥٓ"]
+status = "draft"
+
+[rules.ya-idafa]
+riwayah = "warsh"
+name_ar = "ياءات الإضافة"
+name_en = "The ya of the first person with a fatha"
+what = "Spelled in the text: «إِنِّيَ», «لَّعَلِّيَ». Today's Hafs model hears it and the Hafs reference flags it (step 0)."
+found_by = "spelling"
+examples = ["20:9 لَّعَلِّيَ ءَاتِيكُم", "20:13 لِذِكْرِيَ"]
+status = "draft"
+
+[rules.madd-lengths]
+riwayah = "warsh"
+name_ar = "مقادير المدود"
+name_en = "Madd lengths (muttasil, munfasil, badal, lin)"
+what = "Not in the sounds (the model hears a long vowel, not its length); to carry in the reference's madd marks."
+found_by = "todo"
+options = ["badal: 2, 4 or 6", "lin before hamza: 4 or 6", "muttasil and munfasil: 6"]
+status = "draft"
+
+[rules.ra-lam]
+riwayah = "warsh"
+name_ar = "ترقيق الراء وتغليظ اللام"
+name_en = "Light ra and heavy lam"
+what = "Not in the sounds; to carry in the reference's heaviness marks."
+found_by = "todo"
+examples = ["76:2 بَصِيراً", "2:2 اَ۬لصَّلَوٰةَ"]
+status = "draft"
