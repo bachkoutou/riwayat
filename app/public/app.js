@@ -1,0 +1,438 @@
+// The correction app (spec: docs/specs/2026-12-03-correction-app.md). No framework, no build step, no third party.
+const $ = (sel, el = document) => el.querySelector(sel);
+const view = $("#view");
+const AR = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const uid = () => crypto.randomUUID();
+const RIWAYAT = { hafs: "حفص", warsh: "ورش", qaloon: "قالون" };
+const VERDICT = { ok: "صحيح", wrong: "خطأ", also: "وجه آخر" };
+
+// ------------------------------------------------------------------------------------------- server and content
+
+async function api(path, opts = {}) {
+  const headers = { "X-Requested-With": "riwayat", ...(opts.headers || {}) };
+  let body = opts.body;
+  if (body && !(body instanceof Blob)) { headers["Content-Type"] = "application/json"; body = JSON.stringify(body); }
+  const res = await fetch(path, { method: opts.method || "GET", headers, body, credentials: "same-origin" });
+  if (res.status === 401) { location.reload(); throw new Error("login"); }
+  if (!res.ok) {
+    const e = new Error((await res.json().catch(() => ({}))).error || res.status);
+    e.status = res.status;
+    throw e;
+  }
+  return res.headers.get("Content-Type")?.includes("json") ? res.json() : res;
+}
+
+const content = {};
+async function load(name) {
+  if (!content[name]) content[name] = await (await fetch(`/content/${name}.json`)).json();
+  return content[name];
+}
+
+// ---------------------------------------------------------------- answers: saved on the phone first, then sent
+
+const QKEY = "riwayat-queue-v1", MKEY = "riwayat-mine-v1";
+const queue = JSON.parse(localStorage.getItem(QKEY) || "[]");
+let mine = JSON.parse(localStorage.getItem(MKEY) || "{}"); // "job|item" -> latest answer
+const keep = () => { localStorage.setItem(QKEY, JSON.stringify(queue)); localStorage.setItem(MKEY, JSON.stringify(mine)); netState(); };
+
+function answer(job, item, value, note = "", extra = {}) {
+  const a = { client_id: uid(), job, item, value, note, content_version: content.ayahs?.version || "", ...extra };
+  mine[`${job}|${item}`] = a;
+  queue.push(a);
+  keep();
+  flush();
+  return a;
+}
+const latest = (job, item) => mine[`${job}|${item}`];
+
+let flushing = false;
+async function flush() {
+  if (flushing || !queue.length || !navigator.onLine) return;
+  flushing = true;
+  try {
+    while (queue.length) {
+      const batch = queue.slice(0, 50);
+      await api("/api/answers", { method: "POST", body: { items: batch } });
+      queue.splice(0, batch.length);
+      keep();
+    }
+  } catch (e) {
+    // A batch the server refuses as malformed would block the queue for ever: drop it and say so. Anything else
+    // (no network, the server down) stays queued and is retried.
+    if (e.status === 400) { queue.splice(0, 50); keep(); toast("رُفضت بعض الإجابات: أخبروا صاحب المشروع"); }
+  } finally { flushing = false; netState(); }
+}
+function netState() {
+  $("#net").textContent = !navigator.onLine ? "غير متصل: الإجابات محفوظة على الجهاز"
+    : queue.length ? `${AR(queue.length)} إجابة لم تُرسل بعد` : "";
+}
+addEventListener("online", flush);
+addEventListener("offline", netState);
+setInterval(flush, 30000);
+
+async function syncMine() {
+  try {
+    const { answers } = await api("/api/answers/mine");
+    const local = mine;
+    mine = {};
+    for (const a of answers) mine[`${a.job}|${a.item}`] = a;
+    for (const a of queue) mine[`${a.job}|${a.item}`] = a; // not sent yet: newer than the server's
+    for (const [k, a] of Object.entries(local)) if (!mine[k]) mine[k] = a;
+    keep();
+  } catch { /* offline: keep what the phone has */ }
+}
+
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.textContent = text;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+// ------------------------------------------------------------------------------------------------- recording
+
+const MIME = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"];
+const MAX_SECONDS = 600;
+
+// A recorder bound to an element: record, stop, listen, then hand the blob to onDone.
+function recorder(el, onDone) {
+  let rec, chunks, started, timer, stream;
+  const paint = (state, blob) => {
+    if (state === "idle") el.innerHTML = `<div class="rec"><button class="primary" data-a="start">● ابدأ التسجيل</button></div>`;
+    if (state === "rec") el.innerHTML = `<div class="rec"><span class="dot"></span><span class="time">٠:٠٠</span><button data-a="stop">■ إيقاف</button></div>`;
+    if (state === "done") {
+      el.innerHTML = `<div class="rec"><audio controls src="${URL.createObjectURL(blob)}"></audio>
+        <button class="primary" data-a="send">إرسال</button><button data-a="redo">إعادة</button></div>`;
+    }
+  };
+  const start = async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    } catch { toast("لم يُسمح باستعمال الميكروفون"); return; }
+    const type = MIME.find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || "";
+    rec = new MediaRecorder(stream, type ? { mimeType: type } : {});
+    chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      clearInterval(timer);
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] });
+      el.blob = blob; el.duration = (Date.now() - started) / 1000;
+      paint("done", blob);
+    };
+    rec.start(1000);
+    started = Date.now();
+    paint("rec");
+    timer = setInterval(() => {
+      const s = Math.floor((Date.now() - started) / 1000);
+      const t = $(".time", el);
+      if (t) t.textContent = `${AR(Math.floor(s / 60))}:${AR(String(s % 60).padStart(2, "0"))}`;
+      if (s >= MAX_SECONDS) rec.stop();
+    }, 500);
+  };
+  el.onclick = async (e) => {
+    const a = e.target.dataset.a;
+    if (a === "start") start();
+    if (a === "stop") rec.stop();
+    if (a === "redo") paint("idle");
+    if (a === "send") {
+      e.target.disabled = true;
+      try { await onDone(el.blob, el.duration); } catch { toast("تعذّر الإرسال: حاولوا مرة أخرى"); e.target.disabled = false; }
+    }
+  };
+  paint("idle");
+}
+
+async function uploadRecording(blob, duration, kind, item, clientId) {
+  const q = new URLSearchParams({ kind, item, client_id: clientId, duration: duration.toFixed(1), content_version: content.ayahs?.version || "" });
+  const res = await api(`/api/recordings?${q}`, { method: "POST", body: blob, headers: { "Content-Type": blob.type || "audio/webm" } });
+  return res.id;
+}
+
+// ------------------------------------------------------------------------------------------------------ views
+
+let me;
+
+async function home() {
+  const [ayahs, diffs, scripts, questions] = await Promise.all(["ayahs", "differences", "scripts", "questions"].map(load));
+  const words = ayahs.sections.flatMap((s) => s.ayahs.flatMap((a) => a.words));
+  const n = (job, ids) => ids.filter((id) => latest(job, id)).length;
+  const firstOpen = ayahs.sections.flatMap((s) => s.ayahs).find((a) => a.words.some((w) => !latest("check", w.id)));
+  const jobs = [
+    ["#/check/" + (firstOpen?.id || "1:1"), "١. مراجعة الكلمات", "استمعوا للآية، وانظروا كيف ينطق البرنامج كل كلمة، واحكموا عليها.",
+      `${AR(n("check", words.map((w) => w.id)))} من ${AR(words.length)} كلمة`],
+    ["#/riwayat/1", "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
+      `${AR(n("riwayat", diffs.items.map((d) => String(d.id))))} من ${AR(diffs.items.length)}`],
+    ["#/record", "٣. تسجيل تلاوات الاختبار", "اقرؤوا مقاطع قصيرة: صحيحة، ومع أخطاء مقصودة.",
+      `${AR(n("record", scripts.items.map((s) => s.id)))} من ${AR(scripts.items.length)}`],
+    ["#/questions", "٤. أسئلة", "قرارات لا يتخذها إلا أهل الرواية.",
+      `${AR(n("question", questions.items.map((q) => q.id)))} من ${AR(questions.items.length)}`],
+  ];
+  view.innerHTML = `<h1>السلام عليكم${me.name ? " " + esc(me.name) : ""}</h1>
+    <div class="jobs">${jobs.map(([href, t, d, c]) => `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
+    ${me.admin ? `<p><a href="#/admin">صفحة الإدارة</a></p>` : ""}
+    <h2>بياناتكم</h2>
+    <p class="muted">التسجيل: ${me.consent.training ? "موافق" : "غير موافق"} · النشر: ${me.consent.publish ? "موافق" : "غير موافق"} ·
+      ذكر الاسم: ${me.consent.credit ? "موافق" : "غير موافق"}</p>
+    <p><a href="#/consent">تغيير اختياراتي</a></p>
+    <p><button class="danger" data-w="recordings">حذف تسجيلاتي</button><button class="danger" data-w="all">حذف كل ما يخصّني</button></p>
+    <p class="muted" id="wmsg"></p>`;
+  view.querySelectorAll("[data-w]").forEach((b) => b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent += ": اضغطوا مرة أخرى للتأكيد"; return; }
+    await api("/api/withdraw", { method: "POST", body: { what: b.dataset.w } });
+    if (b.dataset.w === "all") { localStorage.clear(); location.hash = "#/"; location.reload(); }
+    else $("#wmsg").textContent = "حُذفت تسجيلاتكم.";
+  });
+}
+
+async function consentView() {
+  const html = await (await fetch(`/${me.consentVersion}.html`)).text();
+  view.innerHTML = `<form id="cf">${html}<p><button class="primary" type="submit">أوافق وأبدأ</button></p></form>`;
+  const f = $("#cf");
+  if (me.consent) for (const k of ["training", "publish", "credit"]) f[k].checked = me.consent[k];
+  if (me.name) f.name.value = me.name;
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    await api("/api/consent", { method: "POST", body: {
+      version: me.consentVersion, training: f.training.checked, publish: f.publish.checked, credit: f.credit.checked, name: f.name.value.trim(),
+    } });
+    me = await api("/api/me");
+    location.hash = "#/";
+  };
+}
+
+// Job 1: one ayah per screen.
+let onlyRules = localStorage.getItem("riwayat-only-rules") === "1";
+async function checkView(id) {
+  const [ayahs, rules] = await Promise.all([load("ayahs"), load("rules")]);
+  const all = ayahs.sections.flatMap((s) => s.ayahs.map((a) => ({ ...a, name: s.name })));
+  const i = Math.max(0, all.findIndex((a) => a.id === id));
+  const a = all[i];
+  const prev = all[i - 1], next = all[i + 1];
+  const cards = a.words.map((w) => {
+    if (onlyRules && !w.rules.length) return "";
+    const tags = w.rules.filter((r) => rules.rules[r]).map((r) => `<button class="rule" data-rule="${r}">${esc(rules.rules[r].name_ar)}</button>`).join("");
+    return `<div class="card word" data-id="${w.id}">
+      <div class="text">${esc(w.text)}</div><div class="said">${esc(w.said)}</div><div class="code">${esc(w.code)}</div>
+      <div>${tags}</div><div class="rule-box"></div>
+      <div class="verdict">${Object.entries(VERDICT).map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>
+      <div class="more" hidden><textarea placeholder="ملاحظة: ما الصواب؟ أو ما الوجه الآخر؟"></textarea>
+        <p class="muted">ويمكنكم تسجيل النطق الصحيح بأصواتكم:</p><div class="voice"></div></div>
+    </div>`;
+  }).join("");
+  view.innerHTML = `<div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
+    <p class="mushaf">${esc(a.words.map((w) => w.text).join(" "))}</p>
+    <div class="card"><div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
+      <div class="covers" id="covers"></div></div>
+    <label class="check"><input type="checkbox" id="only" ${onlyRules ? "checked" : ""}> الكلمات التي فيها قاعدة فقط</label>
+    <p class="muted">الرموز: ۪ تحت الحرف = إمالة أو تقليل · ٴ = همزة مسهّلة · ں = نون مخفاة · الشدة لا تظهر في سطر النطق.</p>
+    ${cards || `<p class="muted">لا قاعدة في هذه الآية.</p>`}
+    <div class="nav">${next ? `<a href="#/check/${next.id}">الآية التالية ←</a>` : `<a href="#/">انتهت العيّنة: إلى الصفحة الرئيسية</a>`}</div>`;
+
+  // The public recordings: a reciter's files are played one after the other.
+  let audio = null;
+  view.querySelectorAll("[data-play]").forEach((b) => b.onclick = () => {
+    const r = a.audio[Number(b.dataset.play)];
+    if (audio) audio.pause();
+    let k = 0;
+    audio = new Audio(`/content/${r.files[0]}`);
+    audio.onended = () => { if (++k < r.files.length) { audio.src = `/content/${r.files[k]}`; audio.play(); } };
+    audio.play();
+    $("#covers").textContent = r.covers.length > 1 ? `هذا التسجيل يشمل الآيات ${r.covers.map((c) => AR(c.split(":")[1])).join(" و")}` : "";
+  });
+  $("#only").onchange = (e) => { onlyRules = e.target.checked; localStorage.setItem("riwayat-only-rules", onlyRules ? "1" : "0"); checkView(a.id); };
+
+  for (const card of view.querySelectorAll(".word")) {
+    const wid = card.dataset.id, more = $(".more", card), note = $("textarea", card);
+    const paint = () => {
+      const cur = latest("check", wid);
+      card.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === cur?.value));
+      card.classList.toggle("answered", !!cur);
+      more.hidden = !cur || cur.value === "ok";
+    };
+    const cur = latest("check", wid);
+    if (cur?.note) note.value = cur.note;
+    card.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => {
+      const prev = latest("check", wid);
+      answer("check", wid, b.dataset.v, note.value, prev?.voice_id ? { voice_id: prev.voice_id } : {});
+      paint();
+    });
+    let t;
+    note.oninput = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const prev = latest("check", wid);
+        if (prev) answer("check", wid, prev.value, note.value, prev.voice_id ? { voice_id: prev.voice_id } : {});
+      }, 800);
+    };
+    card.querySelectorAll("[data-rule]").forEach((b) => b.onclick = () => {
+      const r = rules.rules[b.dataset.rule], box = $(".rule-box", card);
+      box.innerHTML = box.dataset.open === b.dataset.rule ? "" : `<div class="rule-text"><b>${esc(r.name_ar)}</b>: ${esc(r.what_ar)}
+        <span class="muted">(${r.status === "confirmed" ? "مؤكَّدة" : "مسودة"})</span></div>`;
+      box.dataset.open = box.dataset.open === b.dataset.rule ? "" : b.dataset.rule;
+    });
+    if (me.consent.training) {
+      recorder($(".voice", card), async (blob, dur) => {
+        const id = await uploadRecording(blob, dur, "voice", wid, uid());
+        const prev = latest("check", wid);
+        answer("check", wid, prev?.value || "also", note.value, { voice_id: id });
+        $(".voice", card).innerHTML = `<p class="muted">أُرسل التسجيل.</p>`;
+      });
+    } else {
+      $(".voice", card).innerHTML = `<p class="muted">التسجيل يحتاج موافقتكم على استعمال التسجيلات (الصفحة الرئيسية).</p>`;
+    }
+    paint();
+  }
+}
+
+// Job 2: one difference per screen.
+async function riwayatView(n) {
+  const diffs = await load("differences");
+  const items = diffs.items;
+  const i = Math.max(0, items.findIndex((d) => String(d.id) === String(n)));
+  const d = items[i], prev = items[i - 1], next = items[i + 1];
+  const cur = latest("riwayat", String(d.id))?.value;
+  const forms = d.forms.map((f, k) => {
+    const chosen = cur?.forms?.[k]?.riwayat || [];
+    return `<div class="card" data-k="${k}"><div class="word"><div class="text">${esc(f.texts.warsh || f.texts.hafs || f.texts.qaloon)}</div>
+      <div class="said">${esc(f.said)}</div></div>
+      <p class="muted">في نص: ${f.from.map((r) => RIWAYAT[r]).join("، ")}</p>
+      <p>من يقرأ بهذا الوجه؟<br>${Object.entries(RIWAYAT).map(([r, t]) => `<label class="check"><input type="checkbox" value="${r}" ${chosen.includes(r) ? "checked" : ""}> ${t}</label>`).join("")}</p>
+      <input type="text" class="other" placeholder="روايات أخرى (اختياري)" value="${esc(cur?.forms?.[k]?.other || "")}"></div>`;
+  }).join("");
+  view.innerHTML = `<div class="nav"><a href="#/riwayat/${prev?.id || d.id}">→ السابق</a><b>${AR(d.id)} من ${AR(items.length)}</b><a href="#/riwayat/${next?.id || d.id}">التالي ←</a></div>
+    <p class="muted">موضعها في مصحف ورش: ${esc(d.warsh)}${d.hafs ? ` · في مصحف حفص: ${esc(d.hafs)}` : ""}</p>
+    <div class="note">النطق آلي ومسودة، وقد يكون فيه خطأ: صحّحوه في الملاحظة.</div>
+    ${forms}
+    <textarea id="dnote" placeholder="ملاحظة (اختياري)">${esc(latest("riwayat", String(d.id))?.note || "")}</textarea>
+    <p><button class="primary" id="save">حفظ والانتقال إلى التالي</button></p>`;
+  $("#save").onclick = () => {
+    const value = { forms: [...view.querySelectorAll("[data-k]")].map((el, k) => ({
+      code: d.forms[k].code, riwayat: [...el.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value), other: $(".other", el).value.trim(),
+    })) };
+    answer("riwayat", String(d.id), value, $("#dnote").value);
+    location.hash = next ? `#/riwayat/${next.id}` : "#/";
+  };
+}
+
+// Job 3: the list of scripts, then one script.
+const KIND = { correct: "قراءة صحيحة", memorization: "مع أخطاء حفظ مقصودة", riwayah: "مع أوجه حفص في كلمات" };
+async function recordList() {
+  const scripts = await load("scripts");
+  if (!me.consent.training) {
+    view.innerHTML = `<h1>تسجيل تلاوات الاختبار</h1><p>التسجيل يحتاج موافقتكم على استعمال التسجيلات لتدريب البرنامج واختباره.</p><p><a href="#/consent">تغيير اختياراتي</a></p>`;
+    return;
+  }
+  const byPassage = {};
+  for (const s of scripts.items) (byPassage[s.passage.id] ||= { title: s.passage.title, items: [] }).items.push(s);
+  view.innerHTML = `<h1>تسجيل تلاوات الاختبار</h1>
+    <div class="note">اختاروا مكانًا هادئًا، وأمسكوا الهاتف على بُعد شبر تقريبًا. كل تسجيل مقطع قصير. نبدأ بالقراءة الصحيحة.</div>
+    ${Object.values(byPassage).map((p) => `<h2>${esc(p.title)}</h2>${p.items.map((s) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/record/${encodeURIComponent(s.id)}">
+      ${latest("record", s.id) ? "✓ " : ""}${KIND[s.kind]}</a>`).join("")}`).join("")}`;
+}
+
+async function recordView(id) {
+  const scripts = await load("scripts");
+  const s = scripts.items.find((x) => x.id === id);
+  if (!s) { location.hash = "#/record"; return; }
+  const at = Object.fromEntries(s.mistakes.map((m) => [m.at, m]));
+  const text = s.passage.ayahs.map((a) => {
+    const skip = at[a.id] && (at[a.id].type === "skip_ayah" || at[a.id].type === "stop_early");
+    const words = a.words.map((w) => at[w.id] ? `<span class="mark">${esc(w.text)}</span>` : esc(w.text)).join(" ");
+    return `<span class="${skip ? "mark skip" : ""}">${words}</span> ﴿${AR(a.id.split(":")[1])}﴾`;
+  }).join(" ");
+  const done = latest("record", s.id);
+  view.innerHTML = `<p><a href="#/record">→ القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>
+    <div class="note"><b>${esc(s.what)}</b>${s.mistakes.length ? `<ol class="steps">${s.mistakes.map((m) => `<li>${esc(m.instruction)}</li>`).join("")}</ol>` : ""}</div>
+    <p class="mushaf">${text}</p>
+    ${done ? `<p class="muted">سجّلتم هذا المقطع من قبل. يمكنكم تسجيله مرة أخرى، ويُحفظ التسجيلان.</p>` : ""}
+    <div id="rec"></div><div id="after"></div>`;
+  recorder($("#rec"), async (blob, dur) => {
+    const rid = await uploadRecording(blob, dur, "test", s.id, uid());
+    $("#rec").innerHTML = `<p class="muted">أُرسل التسجيل.</p>`;
+    $("#after").innerHTML = `<p>هل قرأتم كما طُلب؟</p>
+      <p><button class="primary" data-as="1">نعم، كما طُلب</button><button data-as="0">لا، اختلف شيء</button></p>
+      <textarea id="rnote" placeholder="ما الذي اختلف؟" hidden></textarea><p><button id="rsave" hidden>حفظ</button></p>`;
+    const save = (asAsked) => { answer("record", s.id, { recording: rid, as_asked: asAsked }, $("#rnote").value); location.hash = "#/record"; };
+    $("[data-as='1']").onclick = () => save(true);
+    $("[data-as='0']").onclick = () => { $("#rnote").hidden = false; $("#rsave").hidden = false; };
+    $("#rsave").onclick = () => save(false);
+  });
+}
+
+// Job 4.
+async function questionsView() {
+  const qs = (await load("questions")).items;
+  view.innerHTML = `<h1>أسئلة</h1>${qs.map((q, i) => {
+    const cur = latest("question", q.id);
+    const chosen = [].concat(cur?.value ?? []);
+    const input = q.kind === "text"
+      ? `<textarea data-text>${esc(typeof cur?.value === "string" ? cur.value : "")}</textarea>`
+      : q.choices.map((c) => `<label class="check"><input type="${q.multi ? "checkbox" : "radio"}" name="${q.id}" value="${esc(c)}" ${chosen.includes(c) ? "checked" : ""}> ${esc(c)}</label>`).join("<br>");
+    return `<div class="card" data-q="${q.id}"><p><b>${AR(i + 1)}.</b> ${esc(q.text)}</p>${input}
+      ${q.kind === "text" ? "" : `<textarea data-note placeholder="ملاحظة (اختياري)">${esc(cur?.note || "")}</textarea>`}
+      <p><button data-save>حفظ</button> <span class="muted">${cur ? "محفوظ" : ""}</span></p></div>`;
+  }).join("")}`;
+  for (const el of view.querySelectorAll("[data-q]")) {
+    const q = qs.find((x) => x.id === el.dataset.q);
+    $("[data-save]", el).onclick = () => {
+      const value = q.kind === "text" ? $("[data-text]", el).value
+        : q.multi ? [...el.querySelectorAll("input:checked")].map((c) => c.value) : el.querySelector("input:checked")?.value ?? null;
+      answer("question", q.id, value, $("[data-note]", el)?.value || "");
+      $(".muted", el).textContent = "محفوظ";
+    };
+  }
+}
+
+async function adminView() {
+  if (!me.admin) { location.hash = "#/"; return; }
+  const { people } = await api("/api/admin/progress");
+  view.innerHTML = `<h1>الإدارة</h1>
+    <p class="muted">لدعوة شخص: أضيفوا بريده في سياسة الدخول (Cloudflare Access). لا يظهر هنا إلا بعد موافقته.</p>
+    <table><tr><th>الاسم</th><th>البريد</th><th>الكلمات</th><th>الأوجه</th><th>الأسئلة</th><th>التسجيلات</th><th>الموافقات</th><th></th></tr>
+    ${people.map((p) => `<tr><td>${esc(p.name)}</td><td dir="ltr">${esc(p.email)}</td><td>${AR(p.answers.check || 0)}</td><td>${AR(p.answers.riwayat || 0)}</td>
+      <td>${AR(p.answers.question || 0)}</td><td>${AR(p.recordings)}</td>
+      <td>${p.consent ? `${p.consent.training ? "تدريب" : "—"} / ${p.consent.publish ? "نشر" : "—"} / ${p.consent.credit ? "اسم" : "—"}` : ""}</td>
+      <td><button class="danger" data-del="${p.id}">حذف بياناته</button></td></tr>`).join("")}</table>
+    <p><button class="primary" id="export">تنزيل كل الإجابات (JSON)</button></p>`;
+  $("#export").onclick = async () => {
+    const data = await api("/api/admin/export");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+    a.download = `riwayat-answers-${data.exported_at.slice(0, 10)}.json`;
+    a.click();
+  };
+  view.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "اضغطوا مرة أخرى: حذف نهائي"; return; }
+    await api("/api/admin/delete", { method: "POST", body: { person: Number(b.dataset.del), what: "all" } });
+    adminView();
+  });
+}
+
+// ------------------------------------------------------------------------------------------------------ router
+
+async function route() {
+  const [, page, arg] = (location.hash || "#/").slice(1).split("/").map(decodeURIComponent);
+  scrollTo(0, 0);
+  try {
+    if (!me.consent || me.consent.version !== me.consentVersion || page === "consent") return await consentView();
+    if (page === "check") return await checkView(arg);
+    if (page === "riwayat") return await riwayatView(arg);
+    if (page === "record") return arg ? await recordView(arg) : await recordList();
+    if (page === "questions") return await questionsView();
+    if (page === "admin") return await adminView();
+    return await home();
+  } catch (e) {
+    view.innerHTML = `<p>حدث خطأ: ${esc(e.message)}</p><p><a href="#/">الصفحة الرئيسية</a></p>`;
+  }
+}
+
+(async () => {
+  me = await api("/api/me");
+  await load("ayahs");
+  if (me.consent) { await syncMine(); flush(); }
+  netState();
+  addEventListener("hashchange", route);
+  route();
+})();

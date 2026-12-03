@@ -2,10 +2,11 @@
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
-export function fakeD1() {
-  const db = new DatabaseSync(":memory:");
+export function fakeD1(path = ":memory:") {
+  const db = new DatabaseSync(path);
   db.exec("PRAGMA foreign_keys = ON;");
-  db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
+  const fresh = !db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'people'").get();
+  if (fresh) db.exec(readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8"));
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,
