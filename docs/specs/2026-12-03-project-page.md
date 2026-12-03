@@ -1,6 +1,6 @@
 # Design: the project page for reciters
 
-Status: **draft** (2026-12-03), asked by the user: one page that explains the project simply to a reciter (شيخ) we
+Status: **approved** (2026-12-03), asked by the user: one page that explains the project simply to a reciter (شيخ) we
 hope to invite, so they understand the idea, why their help matters, and how to join. Modelled on Tilawati's page
 (bachkoutou.github.io/tilawati), in the app's colours (beige paper, green).
 
@@ -17,14 +17,16 @@ hope to invite, so they understand the idea, why their help matters, and how to 
    one-time code.
 7. **Credits:** Tilawa, quran-transcript, KFGQPC's text, EveryAyah's recordings, the fonts.
 
-No author name (the user's name stays private unless they choose otherwise), no analytics, no third-party scripts.
+The author's name in the footer (the user said yes, 2026-12-03), no contact detail, no analytics, no third-party
+scripts.
 
 ## Where
 
 - `site/` in this repository: `index.html`, the logo (`icon.png`, `icon-192.png`: the eight-pointed star of
   Tilawati's icon, in green on paper, around a «ر» in Amiri Quran), the fonts (copied from Tilawati, SIL OFL, with
   their licences).
-- Published, after the user's yes, with GitHub Pages at `bachkoutou.github.io/riwayat`
+- **The user said yes on 2026-12-03** to making the repository public and publishing the page, with their name and
+  the app's address (which carries their Cloudflare account name). Published with GitHub Pages at `bachkoutou.github.io/riwayat`
   (`.github/workflows/pages.yml`, run by hand only). GitHub Pages on a free account needs a public repository: making
   this repository public is a separate decision of the user's (it holds code, rules and docs; no text, audio, answers
   or recordings, all git-ignored).
