@@ -227,3 +227,12 @@ what = "Not in the sounds; to carry in the reference's heaviness marks."
 found_by = "todo"
 examples = ["76:2 بَصِيراً", "2:2 اَ۬لصَّلَوٰةَ"]
 status = "draft"
+
+[rules.ana-alif]
+riwayah = "warsh"
+name_ar = "ألف «أنا»"
+name_en = "The alif of «أنا»"
+what = "Nafi' says it before a hamza (the Warsh text writes a madda there: «أَنَآ أُحْيِۦ»); elsewhere it is said only when stopping. The Hafs text marks the silent alif; the Warsh text doesn't."
+found_by = "context"
+examples = ["20:11 إِنِّيَ أَنَا رَبُّكَ", "2:257 أَنَآ أُحْيِۦ"]
+status = "draft"

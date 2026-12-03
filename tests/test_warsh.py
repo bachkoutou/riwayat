@@ -81,5 +81,27 @@ class FromTheSample(unittest.TestCase):
         self.assertEqual(warsh("شَئْاٗ", "مَّذْكُوراً"), ["شaيءa", "مaذكUرA"])
 
 
+
+class FromTheDifferences(unittest.TestCase):
+    """Cases found by reading the list of differences (tools/differences.py)."""
+
+    def test_tanwin_takes_the_vowel_written_on_the_next_alif(self):  # 20:21: ءَايَةً اُ۟خْر۪ىٰ
+        self.assertEqual(warsh("ءَايَةً", "اُ۟خْر۪ىٰ"), ["ءAيaتaنu", "خرE"])
+
+    def test_naql_of_a_long_aa(self):  # 20:21-22, 53:18: سُوٓءٍ اٰيَةً, مِنَ اٰيَٰتِ
+        self.assertEqual(warsh("سُوٓءٍ", "اٰيَةً", "اُ۟خْر۪ىٰ"), ["سUءiنA", "يaتaنu", "خرE"])
+        self.assertEqual(warsh("مِنَ", "اٰيَٰتِ", "رَبِّهِ"), ["مiنA", "يAتi", "رaبiه"])
+
+    def test_alif_before_a_doubled_letter_is_wasl(self):  # 2:23, 20:15
+        self.assertEqual(warsh("فَاتَّقُواْ", "اُ۬لنَّارَ"), ["فaتaقu", "نAر"])
+
+    def test_ana_alif_only_before_hamza(self):  # 20:12 / 20:11 (Warsh)
+        self.assertEqual(warsh("إِنِّيَ", "أَنَا", "رَبُّكَ"), ["ءiنiيa", "ءaنa", "رaبuك"])
+        self.assertEqual(warsh("أَنَآ", "أُحْيِۦ", "وَأُمِيتُۖ"), ["ءaنA", "ءuحيI", "وaءuمIت"])  # 2:257: madda before hamza
+
+    def test_two_hamzas_marked_on_the_second_word(self):  # 2:12: اُ۬لسُّفَهَآءُ اَ۬لَا
+        self.assertEqual(warsh("ءَامَنَ", "اَ۬لسُّفَهَآءُۖ", "اَ۬لَآ", "إِنَّهُمْ"), ["ءAمaنa", "سuفaهAءu", "ٴaلA", "ءiنaهuم"])
+
+
 if __name__ == "__main__":
     unittest.main()
