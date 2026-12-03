@@ -54,8 +54,8 @@ td, th { border: 1px solid var(--line); padding: .3rem .5rem; text-align: start;
               border: 1px solid var(--line); border-radius: .7rem; padding: .6rem; }
 .chip { display: inline-flex; flex-direction: column; align-items: center; margin: 0; padding: .25rem .45rem;
         border: 1px solid transparent; border-radius: .5rem; background: transparent; line-height: 1.5; }
-.chip .t { font-size: 1.45rem; }
-.chip .s { font-size: 1.15rem; color: var(--green); }
+.chip .t { font-size: 1.05rem; color: #555; }
+.chip .s { font-size: 1.6rem; color: var(--green); font-weight: 500; }
 .chip.has-rule .t { text-decoration: underline dotted #9db3e6; text-underline-offset: .4rem; }
 .chip.sel { border-color: #888; background: #f3f1ea; }
 .chip.wrong { background: var(--bad); border-color: var(--badb); }
@@ -65,7 +65,7 @@ button.wide { width: 100%; padding: .7rem; margin: .6rem 0 0; }
          border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: .7rem 1rem 1.2rem;
          max-width: 46rem; margin: auto; border-radius: .9rem .9rem 0 0; }
 .sheet-head { display: flex; align-items: baseline; gap: .6rem; }
-.sheet-head .t { font-size: 1.6rem; } .sheet-head .s { font-size: 1.3rem; color: var(--green); }
+.sheet-head .t { font-size: 1.2rem; color: #555; } .sheet-head .s { font-size: 1.7rem; color: var(--green); }
 .sheet-head .close { margin-inline-start: auto; }
 .verdict button.on[data-v=wrong] { background: var(--bad); border-color: var(--badb); }
 .verdict button.on[data-v=also] { background: var(--also); border-color: var(--alsob); }
