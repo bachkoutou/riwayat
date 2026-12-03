@@ -183,8 +183,24 @@ button.wide { display: inline-flex; justify-content: center; align-items: center
 
 /* The mushaf text: this riwayah's KFGQPC font */
 :root { --mushaf: var(--quran); }
-body[data-riw="warsh"] { --mushaf: "KFGQPC Warsh", system-ui, "Geeza Pro", sans-serif; }
-body[data-riw="qaloon"] { --mushaf: "KFGQPC Qaloon", system-ui, "Geeza Pro", sans-serif; }
+/* Settings: the KFGQPC font only when chosen (else the usual eastern letters), and the size of the Quran text. */
+body[data-font="kfgqpc"][data-riw="warsh"], .sample[data-font="kfgqpc"] { --mushaf: "KFGQPC Warsh", system-ui, "Geeza Pro", sans-serif; }
+body[data-font="kfgqpc"][data-riw="qaloon"] { --mushaf: "KFGQPC Qaloon", system-ui, "Geeza Pro", sans-serif; }
+body[data-riw="qaloon"] .sample[data-font="kfgqpc"] { --mushaf: "KFGQPC Qaloon", system-ui, "Geeza Pro", sans-serif; }
+.sample[data-font="modern"] { --mushaf: var(--quran); }
+body:not([data-font="kfgqpc"]) .ayah-no::before { content: "﴿"; }
+body:not([data-font="kfgqpc"]) .ayah-no::after { content: "﴾"; }
+body[data-size="s"] { --qs: .85; } body[data-size="m"] { --qs: 1; } body[data-size="l"] { --qs: 1.2; } body[data-size="xl"] { --qs: 1.4; }
+.mushaf { font-size: calc(1.6rem * var(--qs, 1)); }
+.chip .t { font-size: calc(1.05rem * var(--qs, 1)); } .chip .s { font-size: calc(1.6rem * var(--qs, 1)); }
+.sheet-head .t { font-size: calc(1.2rem * var(--qs, 1)); } .sheet-head .s { font-size: calc(1.7rem * var(--qs, 1)); }
+.rtable td.w .s { font-size: calc(1.35rem * var(--qs, 1)); }
+.choices label { display: flex; gap: .7rem; align-items: flex-start; padding: .85rem 1rem; cursor: pointer; }
+.choices label + label { border-top: 1px solid var(--line); }
+.choices input { margin-top: .45rem; accent-color: var(--green); width: 1.1rem; height: 1.1rem; }
+.sample { display: block; font-size: 1.5rem; line-height: 2; color: var(--deep); }
+.seg { display: flex; flex-wrap: wrap; gap: .3rem; }
+.preview { margin-top: .8rem; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: .6rem 1rem; }
 .mushaf, .word .text, .chip .t, .sheet-head .t, .fromto { font-family: var(--mushaf); }
 .rtable td.w .t.kf-warsh { font-family: "KFGQPC Warsh", var(--quran); }
 .rtable td.w .t.kf-qaloon { font-family: "KFGQPC Qaloon", var(--quran); }

@@ -482,7 +482,32 @@ async function riwayatView(n) {
 // Job 3: the list of scripts, then one script.
 const KIND = { correct: "قراءة صحيحة", riwayah: "مع كلمات مغيّرة عمدًا" };
 // «من الٓمٓ ﴿١﴾ إلى أُولَٰٓئِكَ عَلَيٰ هُدٗي ﴿٥﴾»: where a passage starts and ends, by the first words of its first and last ayah.
-// The KFGQPC fonts draw an Arabic number as the ayah's rosette: no brackets around it.
+// Settings, kept on this phone: the mushaf font (the usual eastern letters, or the King Fahd Complex's font of the
+// riwayah, with the Maghribi fa and qaf) and the size of the Quran text.
+const FONTS = { modern: "خط مشرقي واضح (الفاء والقاف المعتادتان)", kfgqpc: "خط مصحف مجمع الملك فهد للرواية (فاء وقاف مغربيتان)" };
+const SIZES = { s: "صغير", m: "متوسط", l: "كبير", xl: "كبير جدًا" };
+function applySettings() {
+  document.body.dataset.font = localStorage.getItem("riwayat-font") || "modern";
+  document.body.dataset.size = localStorage.getItem("riwayat-size") || "m";
+}
+applySettings();
+function settingsView() {
+  const font = document.body.dataset.font, size = document.body.dataset.size;
+  const sample = "فَقَالَ لَهُمْ رَسُولُ اُ۬للَّهِ نَاقَةَ اَ۬للَّهِ وَسُقْيَٰهَا";
+  view.innerHTML = `<h1>الإعدادات</h1>
+    <p class="muted small">تُحفظ على هذا الهاتف.</p>
+    <h2>خط المصحف</h2>
+    <div class="menu choices">${Object.entries(FONTS).map(([k, t]) => `<label><input type="radio" name="font" value="${k}" ${k === font ? "checked" : ""}>
+      <span>${t}<span class="mushaf sample" data-font="${k}">${sample}</span></span></label>`).join("")}</div>
+    <h2>حجم نص القرآن</h2>
+    <div class="seg">${Object.entries(SIZES).map(([k, t]) => `<button type="button" data-size="${k}" class="${k === size ? "primary" : ""}">${t}</button>`).join("")}</div>
+    <p class="mushaf preview">${sample}</p>`;
+  view.querySelectorAll("[name=font]").forEach((r) => r.onchange = () => { localStorage.setItem("riwayat-font", r.value); applySettings(); settingsView(); });
+  view.querySelectorAll("[data-size]").forEach((b) => b.onclick = () => { localStorage.setItem("riwayat-size", b.dataset.size); applySettings(); settingsView(); });
+}
+
+// The KFGQPC fonts draw an Arabic number as the ayah's rosette: no brackets around it (style.css adds them for
+// the other font).
 const ayahNo = (a) => `<span class="ayah-no">${AR(a.id.split(":")[1])}</span>`;
 const opening = (a) => `${esc(a.words.slice(0, 3).map((w) => w.text).join(" "))}${a.words.length > 3 ? "…" : ""} ${ayahNo(a)}`;
 const fromTo = (ayahs) => `<p class="fromto">من «${opening(ayahs[0])}» إلى «${opening(ayahs[ayahs.length - 1])}»</p>`;
@@ -691,6 +716,7 @@ async function route() {
     if (page === "questions") return await questionsView();
     if (page === "admin") return await adminView();
     if (page === "about") return await aboutView();
+    if (page === "settings") return settingsView();
     return await home();
   } catch (e) {
     view.innerHTML = `<p>حدث خطأ: ${esc(e.message)}</p><p><a href="#/">الصفحة الرئيسية</a></p>`;
