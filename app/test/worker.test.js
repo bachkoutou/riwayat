@@ -166,6 +166,38 @@ describe("recordings", () => {
     assert.equal(env.REC.objects.size, 1);
   });
 
+  test("a new take of the same passage replaces the previous one (file and row)", async () => {
+    await consent();
+    const first = await upload();
+    const second = await upload(undefined, "kind=test&item=1:1-7/correct&client_id=r2&content_version=v1");
+    assert.notEqual(first.json.id, second.json.id);
+    assert.equal(env.REC.objects.size, 1);
+    assert.equal(count("recordings"), 1);
+    assert.equal((await call(`/api/recordings/${first.json.id}`)).status, 404);
+    await upload(undefined, "kind=test&item=2:1-5/correct&client_id=r3&content_version=v1"); // another passage: kept
+    assert.equal(count("recordings"), 2);
+  });
+
+  test("a new voice note on a word replaces the old one, and the answer no longer points to it", async () => {
+    await consent();
+    const v1 = await upload(undefined, "kind=voice&item=1:1:1&client_id=v1&content_version=v1");
+    await call("/api/answers", { method: "POST", body: { items: [answer("c1", "1:1:1", "wrong", { voice_id: v1.json.id })] } });
+    await upload(undefined, "kind=voice&item=1:1:1&client_id=v2&content_version=v1");
+    assert.equal(env.REC.objects.size, 1);
+    assert.equal(env.DB.raw.prepare("SELECT voice_id FROM answers").get().voice_id, null);
+  });
+
+  test("past the ceiling per person, new recordings are refused (replacing a take still works)", async () => {
+    env.MAX_BYTES_PER_PERSON = "10";
+    await consent();
+    assert.equal((await upload()).status, 200); // 8 bytes
+    const other = await upload(undefined, "kind=test&item=2:1-5/correct&client_id=r9&content_version=v1");
+    assert.equal(other.status, 507);
+    assert.equal(other.json.error, "quota");
+    const again = await upload(undefined, "kind=test&item=1:1-7/correct&client_id=r10&content_version=v1");
+    assert.equal(again.status, 200);
+  });
+
   test("not audio, an unknown kind or too large: refused", async () => {
     await consent();
     assert.equal((await upload(undefined, undefined, "text/html")).status, 415);

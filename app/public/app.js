@@ -138,7 +138,10 @@ function recorder(el, onDone) {
     if (a === "redo") paint("idle");
     if (a === "send") {
       e.target.disabled = true;
-      try { await onDone(el.blob, el.duration); } catch { toast("تعذّر الإرسال: حاولوا مرة أخرى"); e.target.disabled = false; }
+      try { await onDone(el.blob, el.duration); } catch (err) {
+        toast(err.status === 507 ? "بلغتم الحد الأقصى لحجم التسجيلات: تواصلوا مع صاحب المشروع" : "تعذّر الإرسال: حاولوا مرة أخرى");
+        e.target.disabled = false;
+      }
     }
   };
   paint("idle");
@@ -442,7 +445,7 @@ async function recordView(id) {
   view.innerHTML = `<p><a href="#/record">→ القائمة</a></p><h1>${esc(s.passage.title)}: ${KIND[s.kind]}</h1>
     <div class="note"><b>${esc(s.what)}</b>${s.mistakes.length ? `<ol class="steps">${s.mistakes.map((m) => `<li>${esc(m.instruction)}</li>`).join("")}</ol>` : ""}</div>
     <p class="mushaf">${text}</p>
-    ${done ? `<p class="muted">سجّلتم هذا المقطع من قبل. يمكنكم تسجيله مرة أخرى، ويُحفظ التسجيلان.</p>` : ""}
+    ${done ? `<p class="muted">سجّلتم هذا المقطع من قبل. إن سجّلتموه مرة أخرى حلّ التسجيل الجديد محلّ السابق.</p>` : ""}
     <div id="rec"></div><div id="after"></div>`;
   recorder($("#rec"), async (blob, dur) => {
     const rid = await uploadRecording(blob, dur, "test", s.id, uid());

@@ -8,6 +8,7 @@ const KINDS = new Set(["test", "voice"]);
 const AUDIO = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/wav": "wav" };
 const MAX_AUDIO = 20 * 1024 * 1024; // ≈ 10 minutes of AAC at 256 kbps
 const MAX_BATCH = 200;
+const MAX_BYTES_PER_PERSON = 500 * 1024 * 1024; // the ceiling per person (≈ 8 to 25 hours of recitation)
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -169,11 +170,26 @@ async function api(request, env, email, url) {
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (bytes.length > MAX_AUDIO) throw new HttpError(413, "too large");
     if (!bytes.length) throw new HttpError(400, "empty");
+    // A new take of the same passage (or voice note on the same word) replaces the previous one, so storage stays
+    // at one take per item; past the ceiling per person, new recordings are refused.
+    const old = (await env.DB.prepare("SELECT id, r2_key, size FROM recordings WHERE person_id = ? AND kind = ? AND item = ?")
+      .bind(me.id, kind, item).all()).results;
+    const used = (await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM recordings WHERE person_id = ?").bind(me.id).first()).n;
+    const limit = Number(env.MAX_BYTES_PER_PERSON) || MAX_BYTES_PER_PERSON;
+    if (used - old.reduce((t, o) => t + o.size, 0) + bytes.length > limit) throw new HttpError(507, "quota");
     const key = `rec/${me.id}/${crypto.randomUUID()}.${AUDIO[type]}`;
     await env.REC.put(key, bytes, { httpMetadata: { contentType: type } });
     const r = await env.DB.prepare(`INSERT INTO recordings (person_id, kind, item, r2_key, mime, size, duration, content_version, client_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(me.id, kind, item, key, type, bytes.length, Number(q.get("duration")) || 0, version, clientId, nowIso()).run();
+    if (old.length) {
+      const ids = old.map((o) => o.id), marks = ids.map(() => "?").join(",");
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE answers SET voice_id = NULL WHERE voice_id IN (${marks})`).bind(...ids),
+        env.DB.prepare(`DELETE FROM recordings WHERE id IN (${marks})`).bind(...ids),
+      ]);
+      await env.REC.delete(old.map((o) => o.r2_key));
+    }
     return json({ ok: true, id: r.meta.last_row_id });
   }
 

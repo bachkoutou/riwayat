@@ -115,7 +115,9 @@ Phone browser ──► Cloudflare Access (invited emails, one-time code)
   `POST /api/recordings` (audio body + metadata) and `GET /api/recordings/:id` (own, or admin);
   `POST /api/withdraw`; admin: `GET /api/admin/progress`, `GET /api/admin/export`, `POST /api/admin/delete`.
 - **Answers are kept, not overwritten:** a changed answer is a new row; the latest counts, the history stays.
-- **Recordings:** kept as the phone gives them (Opus in WebM, or AAC in MP4 on iPhone), at most 10 minutes; converted
+- **Recordings:** one take per item: a new take of a passage, or a new voice note on a word, replaces the previous one
+  (file and row). A ceiling of 500 MB per person (≈ 8 to 25 hours of recitation) refuses new recordings beyond it
+  (asked by the user, 2026-12-03: no surprise storage bill). Kept as the phone gives them (Opus in WebM, or AAC in MP4 on iPhone), at most 10 minutes; converted
   to 16 kHz WAV only on the training machine.
 - **Tables** (D1): `people` (email, name, role), `consents` (person, version, training yes/no, publish yes/no, when,
   withdrawn when), `answers` (person, job, item, verdict or chosen riwayat, note, voice note, content version, when),
