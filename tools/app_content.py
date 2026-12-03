@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from differences import align, collect, distinct_forms  # noqa: E402
 from phonemizer.core import ayah_detail  # noqa: E402
+from phonemizer.reference import ayah_entry  # noqa: E402
 from phonemizer.text import letters, load_kfgqpc  # noqa: E402
 from review_sheet import SAMPLE, readable  # noqa: E402
 
@@ -51,6 +52,31 @@ QUESTIONS = [
      "text": "هل تظهر علامات نص ورش (ومنها النقطة تحت الحرف ۪ والصفر المستدير ۟) ظهورًا صحيحًا على هاتفكم؟",
      "choices": ["نعم", "بعضها لا يظهر", "لا"]},
 ]
+
+# The madd classes of the reference (phonemizer/reference.py) the reciters see, with the draft lengths of
+# tools/build_reference.py's PROFILE (al-Azraq; the reciters decide). A natural madd (two counts) isn't listed.
+MADD_SHOWN = {
+    2: ("منفصل", "٦ حركات"), 3: ("متصل", "٦ حركات"), 4: ("لازم", "٦ حركات"), 5: ("عارض للسكون", "٢ أو ٤ أو ٦ حركات"),
+    6: ("لين", "٤ أو ٦ حركات قبل الهمز، و٢ أو ٤ أو ٦ عند الوقف"), 7: ("متصل عند الوقف", "٦ حركات"),
+    8: ("بدل", "٢ أو ٤ أو ٦ حركات"),
+}
+
+
+MISMATCH = []  # words left without a madd line (for the report)
+
+
+def word_madd(s, a, words):
+    """For each word of the ayah: [(position in its sounds, madd class)] for the classes in MADD_SHOWN, from the
+    reference entry (sounds of the whole ayah, last word stopped on)."""
+    e = ayah_entry(s, a, words, mushaf="warsh")
+    row = [int(x) for x in e["aux"]["madd"]]
+    starts = e["o"] + [len(e["p"]) + 1]
+    out = []
+    for i in range(len(e["o"])):
+        seg = range(starts[i], starts[i + 1] - 1)
+        out.append([(j - starts[i], row[j]) for j in seg if row[j] in MADD_SHOWN])
+    return out, e["p"].split("|")
+
 
 # Passages for the test recitations (job 3): Warsh numbering, 5–10 ayahs each, inside the sample.
 PASSAGES = [(1, 1, 7), (2, 1, 5), (2, 6, 10), (20, 1, 8), (23, 1, 6), (53, 1, 10), (76, 1, 5)]
@@ -169,8 +195,16 @@ def build(texts, rules, version):
         ayahs = []
         for a in range(a0, a1 + 1):
             detail = ayah_detail(texts["warsh"][(s, a)].words, mushaf="warsh")
-            words = [{"id": f"{s}:{a}:{w}", "text": d["word"], "said": readable(d["sounds"], d["gem"]), "code": d["sounds"],
-                      "rules": list(d["rules"])} for w, d in enumerate(detail, start=1)]
+            madds, ref_words = word_madd(s, a, texts["warsh"][(s, a)].words)
+            words = []
+            for w, (d, md, rw) in enumerate(zip(detail, madds, ref_words), start=1):
+                if rw != d["sounds"]:  # the reference reads this word differently: show no madd rather than a wrong one
+                    md = []
+                    MISMATCH.append(f"{s}:{a}:{w}")
+                words.append({"id": f"{s}:{a}:{w}", "text": d["word"], "code": d["sounds"], "rules": list(d["rules"]),
+                              "said": readable(d["sounds"], d["gem"], [j for j, _ in md]),
+                              "madd": [{"at": readable(d["sounds"][max(0, j - 1):j + 1]), "kind": MADD_SHOWN[c][0],
+                                        "counts": MADD_SHOWN[c][1]} for j, c in md]})
             audio = []
             for rid, rname, folder, numbering in RECITERS:
                 m = amap[numbering][(s, a)]

@@ -152,6 +152,30 @@ async function uploadRecording(blob, duration, kind, item, clientId) {
 
 // ------------------------------------------------------------------------------------------------------ views
 
+// How to read the app: shown on the home page (open on the first visits) and linked from each job.
+const GUIDE = `
+<details class="card guide" id="guide">
+  <summary><b>طريقة المراجعة: اقرؤوا هذا أولًا</b></summary>
+  <ul>
+    <li><b>النطق المكتوب بالأخضر</b> هو نطق الكلمة كما تُقرأ <b>موصولةً داخل الآية</b>: من أول الآية إلى آخرها، بلا وقف ولا
+      ابتداء في وسطها. فاحكموا على الكلمة في هذا السياق، لا كما تُقرأ منفردة.</li>
+    <li>لذلك: <b>أول كلمة في الآية</b> تُكتب كما يُبتدأ بها (مثل «ءَرَّحْمَانِ» بالهمزة)، و<b>ما بعدها</b> يُكتب موصولًا
+      (فلا تظهر همزة الوصل، ولا لام التعريف قبل الحرف الشمسي، مثل «رَّحِيمْ»)، و<b>آخر كلمة</b> تُكتب موقوفًا عليها
+      (ساكنة الآخر).</li>
+    <li>الابتداء بكلمة من وسط الآية، والوصل بين آيتين، لا يعرفهما البرنامج بعد: لا تحكموا عليهما هنا.</li>
+    <li><b>العلامات في السطر الأخضر:</b> ّ شدّة · ٓ مدّ أطول من حركتين (ويُذكر تحت الكلمة نوعه ومقداره) · ۪ تحت الحرف
+      إمالة أو تقليل · ٴ همزة مسهّلة · ں نون مخفاة.</li>
+    <li><b>مقادير المدود</b> المكتوبة مسودةٌ على طريق الأزرق: إن كان المقدار عندكم غير ذلك، أو تقبلون مقادير أخرى، فاختاروا
+      «وجه آخر» واكتبوا ذلك.</li>
+    <li><b>صحيح</b>: النطق كما تقرؤون. <b>خطأ</b>: اكتبوا الصواب في الملاحظة، أو سجّلوه بأصواتكم. <b>وجه آخر</b>: النطق
+      صحيح، ويُقرأ أيضًا بوجه آخر تذكرونه.</li>
+    <li><b>عند التلاوة والتسجيل:</b> يُستحب أن تكونوا على وضوء، مستقبلين القبلة إن تيسّر، في مكان هادئ، والهاتف على بُعد شبر
+      تقريبًا. اقرؤوا بقراءتكم المعتادة على رواية ورش، بلا تكلّف.</li>
+    <li>البرنامج مسودة، وأنتم المرجع: كل ملاحظة تصحّح قاعدة.</li>
+  </ul>
+</details>`;
+const guideLink = `<p class="muted"><a href="#/" onclick="localStorage.setItem('riwayat-guide-open','1')">طريقة المراجعة</a></p>`;
+
 let me;
 
 async function home() {
@@ -170,6 +194,7 @@ async function home() {
       `${AR(n("question", questions.items.map((q) => q.id)))} من ${AR(questions.items.length)}`],
   ];
   view.innerHTML = `<h1>السلام عليكم${me.name ? " " + esc(me.name) : ""}</h1>
+    ${GUIDE}
     <div class="jobs">${jobs.map(([href, t, d, c]) => `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
     ${me.admin ? `<p><a href="#/admin">صفحة الإدارة</a></p>` : ""}
     <h2>بياناتكم</h2>
@@ -178,6 +203,8 @@ async function home() {
     <p><a href="#/consent">تغيير اختياراتي</a></p>
     <p><button class="danger" data-w="recordings">حذف تسجيلاتي</button><button class="danger" data-w="all">حذف كل ما يخصّني</button></p>
     <p class="muted" id="wmsg"></p>`;
+  if (Object.keys(mine).length < 20 || localStorage.getItem("riwayat-guide-open") === "1") $("#guide").open = true;
+  localStorage.removeItem("riwayat-guide-open");
   view.querySelectorAll("[data-w]").forEach((b) => b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent += ": اضغطوا مرة أخرى للتأكيد"; return; }
     await api("/api/withdraw", { method: "POST", body: { what: b.dataset.w } });
@@ -215,6 +242,7 @@ async function checkView(id) {
     const tags = w.rules.filter((r) => rules.rules[r]).map((r) => `<button class="rule" data-rule="${r}">${esc(rules.rules[r].name_ar)}</button>`).join("");
     return `<div class="card word" data-id="${w.id}">
       <div class="text">${esc(w.text)}</div><div class="said">${esc(w.said)}</div>${me.admin ? `<div class="code">${esc(w.code)}</div>` : ""}
+      ${w.madd?.length ? `<div class="madd">${w.madd.map((m) => `«${esc(m.at)}»: مدّ ${esc(m.kind)}، ${esc(m.counts)} (مسودة)`).join(" · ")}</div>` : ""}
       <div>${tags}</div><div class="rule-box"></div>
       <div class="verdict">${Object.entries(VERDICT).map(([v, t]) => `<button data-v="${v}">${t}</button>`).join("")}</div>
       <div class="more" hidden><textarea placeholder="ملاحظة: ما الصواب؟ أو ما الوجه الآخر؟"></textarea>
@@ -226,7 +254,8 @@ async function checkView(id) {
     <div class="card"><div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
       <div class="covers" id="covers"></div></div>
     <label class="check"><input type="checkbox" id="only" ${onlyRules ? "checked" : ""}> الكلمات التي فيها قاعدة فقط</label>
-    <p class="muted">الرموز: ۪ تحت الحرف = إمالة أو تقليل · ٴ = همزة مسهّلة · ں = نون مخفاة</p>
+    <p class="muted">النطق الأخضر: الآية موصولة من أولها إلى آخرها. ّ شدّة · ٓ مدّ زائد · ۪ إمالة أو تقليل · ٴ همزة مسهّلة · ں نون مخفاة.</p>
+    ${guideLink}
     ${cards || `<p class="muted">لا قاعدة في هذه الآية.</p>`}
     <div class="nav">${next ? `<a href="#/check/${next.id}">الآية التالية ←</a>` : `<a href="#/">انتهت العيّنة: إلى الصفحة الرئيسية</a>`}</div>`;
 
@@ -327,7 +356,9 @@ async function recordList() {
   const byPassage = {};
   for (const s of scripts.items) (byPassage[s.passage.id] ||= { title: s.passage.title, items: [] }).items.push(s);
   view.innerHTML = `<h1>تسجيل تلاوات الاختبار</h1>
-    <div class="note">اختاروا مكانًا هادئًا، وأمسكوا الهاتف على بُعد شبر تقريبًا. كل تسجيل مقطع قصير. نبدأ بالقراءة الصحيحة.</div>
+    <div class="note">يُستحب أن تكونوا على وضوء. اختاروا مكانًا هادئًا، وأمسكوا الهاتف على بُعد شبر تقريبًا. كل تسجيل مقطع قصير،
+      يُقرأ موصولًا من أوله إلى آخره كما تقرؤونه عادةً. نبدأ بالقراءة الصحيحة.</div>
+    ${guideLink}
     ${Object.values(byPassage).map((p) => `<h2>${esc(p.title)}</h2>${p.items.map((s) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/record/${encodeURIComponent(s.id)}">
       ${latest("record", s.id) ? "✓ " : ""}${KIND[s.kind]}</a>`).join("")}`).join("")}`;
 }

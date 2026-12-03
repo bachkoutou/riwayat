@@ -28,9 +28,13 @@ LONG_LETTER = {"A": FATHA + "ا", "I": KASRA + "ي", "U": DAMMA + "و", IMALA_LO
 SHADDA = chr(0x0651)
 
 
-def readable(sounds: str, gem=()) -> str:
+MADDA = chr(0x0653)
+
+
+def readable(sounds: str, gem=(), madd=()) -> str:
     """Our sound notation as vowelled Arabic letters, for the reciters: «مUسE» → «مُوسَ۪ا». `gem` lists the
-    positions of doubled consonants (the phonemizer's gem row), shown with a shadda."""
+    positions of doubled consonants (the phonemizer's gem row), shown with a shadda; `madd` the positions of long
+    vowels held longer than two counts, shown with a madda sign."""
     out = []
     for i, ch in enumerate(sounds):
         nxt = sounds[i + 1] if i + 1 < len(sounds) else ""
@@ -41,7 +45,7 @@ def readable(sounds: str, gem=()) -> str:
         elif ch in SHORT_MARK:
             out.append(SHORT_MARK[ch])
         elif ch in LONG_LETTER:
-            out.append(LONG_LETTER[ch])
+            out.append(LONG_LETTER[ch] + (MADDA if i in madd else ""))
         else:
             out.append(ch)
             if nxt not in SHORT_MARK and nxt not in LONG_LETTER:

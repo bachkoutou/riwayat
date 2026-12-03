@@ -46,3 +46,6 @@ table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 td, th { border: 1px solid var(--line); padding: .3rem .5rem; text-align: start; }
 .toast { position: fixed; bottom: 1rem; inset-inline: 1rem; max-width: 30rem; margin: auto; background: #333; color: #fff;
          padding: .6rem 1rem; border-radius: .5rem; text-align: center; }
+.madd { font-size: .9rem; color: #7a4b00; margin: .2rem 0; }
+.guide summary { cursor: pointer; }
+.guide li { margin: .35rem 0; }

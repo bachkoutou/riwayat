@@ -66,6 +66,17 @@ class Content(unittest.TestCase):
         self.assertEqual(w["said"], "ءَلْحَمْدُ")
         self.assertIn("wasl-start", w["rules"])
 
+    def test_long_vowels_beyond_two_counts_are_marked_with_their_madd(self):
+        w = self.ayah("2:1")["words"][0]  # «أَلَٓمِّٓ»: lam and mim, madd lazim
+        self.assertEqual([(m["kind"], m["counts"]) for m in w["madd"]], [("لازم", "٦ حركات"), ("لازم", "٦ حركات")])
+        self.assertEqual(w["said"].count(chr(0x0653)), 2)
+        plain = self.ayah("1:3")["words"][0]  # «مَلِكِ»: no long vowel
+        self.assertEqual(plain["madd"], [])
+
+    def test_a_natural_madd_is_not_listed(self):
+        w = self.ayah("1:2")["words"][0]  # «الرحمن»: «ما» is tabii only
+        self.assertEqual(w["madd"], [])
+
     def test_each_ayah_has_the_three_reciters_with_what_their_files_cover(self):
         audio = self.ayah("1:6")["audio"]
         self.assertEqual([a["reciter"] for a in audio], ["abdulbasit", "aldosary", "aljazaery"])

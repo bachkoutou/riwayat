@@ -18,6 +18,9 @@ class Readable(unittest.TestCase):
         self.assertEqual(nfc(readable("ءaرaحمAنi", gem=[2])), nfc("ءَرَّحْمَانِ"))
         self.assertEqual(nfc(readable("وaمiمA", gem=[4])), nfc("وَمِمَّا"))
 
+    def test_a_long_madd_carries_a_madda_sign(self):
+        self.assertEqual(readable("لAم", madd=[1]), "لَا" + chr(0x0653) + "مْ")
+
     def test_nasal_and_softened_hamza_kept(self):
         self.assertEqual(readable("تuںذiرهuم"), "تُںْذِرْهُمْ")
         self.assertEqual(readable("ٴiں"), "ٴِںْ")
