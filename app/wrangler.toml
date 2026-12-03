@@ -1,0 +1,28 @@
+# The correction app (docs/specs/2026-12-03-correction-app.md). Nothing here is deployed without the user's yes.
+name = "riwayat-app"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Every request goes through the Worker first, so the app's files and content are behind the Access login too.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+# No request logs: nothing personal leaves the Worker.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "riwayat"
+database_id = "to-be-created-at-deployment"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "REC"
+bucket_name = "riwayat-recordings"
+
+# Set at deployment, not in git: ACCESS_TEAM (xxx.cloudflareaccess.com), ACCESS_AUD (the Access application's tag),
+# ADMINS (the user's email: a secret). For a local run, put DEV_EMAIL and ADMINS in .dev.vars (git-ignored).

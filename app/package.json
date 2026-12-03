@@ -1,0 +1,9 @@
+{
+  "name": "riwayat-app",
+  "private": true,
+  "type": "module",
+  "description": "Correction app v1 for the reciters (docs/specs/2026-12-03-correction-app.md)",
+  "scripts": {
+    "test": "node --test --disable-warning=ExperimentalWarning test/*.test.js"
+  }
+}
