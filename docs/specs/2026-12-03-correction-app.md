@@ -34,8 +34,9 @@ The interface is Arabic only, right to left. Plain and working, not a public pro
    then one card per word: the mushaf word, how the program says it (vowelled Arabic letters, as on the review
    sheet), the rules applied (tap a rule for its explanation), three buttons and a note. A switch «الكلمات التي فيها
    قاعدة فقط» hides the plain words. «وجه آخر» or «خطأ» opens the note and a record button for a voice note.
-5. **Name the riwayat:** one word per screen, its forms (word, how it's said, the text it came from), and for each
-   form check boxes حفص / ورش / قالون + «أخرى» (free text).
+5. **Name the riwayat:** a table, 12 differences a page: one row per form (the mushaf word and how it's said), one
+   cell per riwayah (حفص / ورش / قالون), filled in from the mushafs the form appears in; tap a cell to add or
+   remove it, then save the whole page. No free text (asked by the user, 2026-12-03: faster, nothing optional).
 6. **Record:** the passage text with the words to change highlighted and what to do («اقرأ هذه الكلمة برواية حفص»,
    «تخطَّ هذه الآية»); record, listen back, send or redo; then «قرأت كما طُلب» or a note on what differed.
 7. Each answer is saved when given. Without network, it waits on the phone and is sent when the network returns.

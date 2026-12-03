@@ -83,3 +83,13 @@ span.tile { min-width: 1.6rem; height: 1.6rem; font-size: .8rem; vertical-align:
 .tile.part { background: #fff6df; border-color: #ecd9a4; }
 a.primary-link { display: block; text-align: center; background: var(--green); color: #fff; padding: .7rem; border-radius: .5rem;
                  text-decoration: none; }
+.rtable { font-size: 1rem; }
+.rtable th { text-align: center; background: #f3f1ea; position: sticky; top: 3rem; }
+.rtable td { padding: .2rem .4rem; }
+.rtable tr.first td { border-top: 2px solid #c9c2b2; }
+.rtable td.w { line-height: 1.4; }
+.rtable td.w .pos { display: block; font-size: .7rem; color: var(--muted); direction: ltr; text-align: right; }
+.rtable td.w .t { font-size: .95rem; color: #555; margin-inline-end: .4rem; }
+.rtable td.w .s { font-size: 1.35rem; color: var(--green); }
+.rtable td.cell { width: 3.4rem; text-align: center; font-size: 1.2rem; cursor: pointer; color: var(--okb); user-select: none; }
+.rtable td.cell.on { background: var(--ok); }

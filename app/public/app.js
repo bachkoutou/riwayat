@@ -190,7 +190,7 @@ async function home() {
   const jobs = [
     ["#/check", "١. مراجعة الكلمات", "استمعوا للآية، وانظروا كيف ينطق البرنامج كل كلمة، وعلّموا ما فيه خطأ.",
       `${AR(ayahs.sections.flatMap((s) => s.ayahs).filter((a) => ["done", "flagged"].includes(ayahState(a))).length)} من ${AR(ayahs.sections.flatMap((s) => s.ayahs).length)} آية`],
-    ["#/riwayat/" + (diffs.items.find((d) => !latest("riwayat", String(d.id)))?.id || 1), "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
+    ["#/riwayat/" + (1 + Math.floor(Math.max(0, diffs.items.findIndex((d) => !latest("riwayat", String(d.id)))) / PER_PAGE)), "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
       `${AR(n("riwayat", diffs.items.map((d) => String(d.id))))} من ${AR(diffs.items.length)}`],
     ["#/record", "٣. تسجيل تلاوات الاختبار", "اقرؤوا مقاطع قصيرة: صحيحة، ومع أخطاء مقصودة.",
       `${AR(n("record", scripts.items.map((s) => s.id)))} من ${AR(scripts.items.length)}`],
@@ -383,33 +383,38 @@ async function checkView(id) {
   paint();
 }
 
-// Job 2: one difference per screen.
+// Job 2: a table of differences, a page at a time; each form a row, a cell per riwayah, filled in from the mushafs.
+const PER_PAGE = 12;
 async function riwayatView(n) {
-  const diffs = await load("differences");
-  const items = diffs.items;
-  const i = Math.max(0, items.findIndex((d) => String(d.id) === String(n)));
-  const d = items[i], prev = items[i - 1], next = items[i + 1];
-  const cur = latest("riwayat", String(d.id))?.value;
-  const forms = d.forms.map((f, k) => {
-    const chosen = cur?.forms?.[k]?.riwayat || [];
-    return `<div class="card" data-k="${k}"><div class="word"><div class="text">${esc(f.texts.warsh || f.texts.hafs || f.texts.qaloon)}</div>
-      <div class="said">${esc(f.said)}</div></div>
-      <p class="muted">في نص: ${f.from.map((r) => RIWAYAT[r]).join("، ")}</p>
-      <p>من يقرأ بهذا الوجه؟<br>${Object.entries(RIWAYAT).map(([r, t]) => `<label class="check"><input type="checkbox" value="${r}" ${chosen.includes(r) ? "checked" : ""}> ${t}</label>`).join("")}</p>
-      <input type="text" class="other" placeholder="روايات أخرى (اختياري)" value="${esc(cur?.forms?.[k]?.other || "")}"></div>`;
+  const items = (await load("differences")).items;
+  const pages = Math.ceil(items.length / PER_PAGE);
+  const p = Math.min(pages, Math.max(1, Number(n) || 1));
+  const page = items.slice((p - 1) * PER_PAGE, p * PER_PAGE);
+  const R = Object.keys(RIWAYAT);
+  const rows = page.map((d) => {
+    const cur = latest("riwayat", String(d.id))?.value;
+    return d.forms.map((f, k) => {
+      const chosen = cur?.forms?.[k]?.riwayat || f.from;
+      return `<tr class="${k === 0 ? "first" : ""}" data-d="${d.id}" data-k="${k}">
+        <td class="w">${k === 0 ? `<span class="pos">${esc(d.warsh)}${cur ? " ✓" : ""}</span>` : ""}
+          <span class="t">${esc(f.texts.warsh || f.texts.hafs || f.texts.qaloon)}</span><span class="s">${esc(f.said)}</span></td>
+        ${R.map((r) => `<td class="cell${chosen.includes(r) ? " on" : ""}" data-r="${r}">${chosen.includes(r) ? "✓" : ""}</td>`).join("")}</tr>`;
+    }).join("");
   }).join("");
-  view.innerHTML = `<div class="nav"><a href="#/riwayat/${prev?.id || d.id}">→ السابق</a><b>${AR(d.id)} من ${AR(items.length)}</b><a href="#/riwayat/${next?.id || d.id}">التالي ←</a></div>
-    <p class="muted">موضعها في مصحف ورش: ${esc(d.warsh)}${d.hafs ? ` · في مصحف حفص: ${esc(d.hafs)}` : ""}</p>
-    <div class="note">النطق آلي ومسودة، وقد يكون فيه خطأ: صحّحوه في الملاحظة.</div>
-    ${forms}
-    <textarea id="dnote" placeholder="ملاحظة (اختياري)">${esc(latest("riwayat", String(d.id))?.note || "")}</textarea>
-    <p><button class="primary" id="save">حفظ والانتقال إلى التالي</button></p>`;
+  view.innerHTML = `<div class="nav"><a href="#/riwayat/${Math.max(1, p - 1)}">→ السابق</a><b>صفحة ${AR(p)} من ${AR(pages)}</b><a href="#/riwayat/${Math.min(pages, p + 1)}">التالي ←</a></div>
+    <p class="small muted">الخانات معبّأة من المصاحف. اضغطوا الخانة لإضافة رواية أو حذفها، ثم احفظوا الصفحة كلها.</p>
+    <table class="rtable"><thead><tr><th>الكلمة</th>${R.map((r) => `<th>${RIWAYAT[r]}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+    <button class="primary wide" id="save">حفظ هذه الصفحة${p < pages ? " والانتقال إلى التالية" : ""}</button>`;
+  view.querySelectorAll("td.cell").forEach((td) => td.onclick = () => {
+    td.classList.toggle("on"); td.textContent = td.classList.contains("on") ? "✓" : "";
+  });
   $("#save").onclick = () => {
-    const value = { forms: [...view.querySelectorAll("[data-k]")].map((el, k) => ({
-      code: d.forms[k].code, riwayat: [...el.querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value), other: $(".other", el).value.trim(),
-    })) };
-    answer("riwayat", String(d.id), value, $("#dnote").value);
-    location.hash = next ? `#/riwayat/${next.id}` : "#/";
+    for (const d of page) {
+      const forms = d.forms.map((f, k) => ({ code: f.code, other: "",
+        riwayat: [...view.querySelectorAll(`tr[data-d="${d.id}"][data-k="${k}"] td.cell.on`)].map((td) => td.dataset.r) }));
+      answer("riwayat", String(d.id), { forms });
+    }
+    location.hash = p < pages ? `#/riwayat/${p + 1}` : "#/";
   };
 }
 
