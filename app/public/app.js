@@ -213,7 +213,7 @@ async function home() {
     ${GUIDE()}
     <div class="jobs">${jobs.map(([href, t, d, c]) => href === null ? `<div class="card muted"><b>${t}</b><br>${d}</div>` : `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
     <div class="menu">
-      <a href="https://bachkoutou.github.io/riwayat/" target="_blank" rel="noopener">عن المشروع: الفكرة والخطوات</a>
+      <a href="#/about">حول التطبيق</a>
       ${me.admin ? `<a href="#/admin">صفحة الإدارة</a>` : ""}
     </div>
     <h2>بياناتكم</h2>
@@ -535,6 +535,41 @@ async function recordView(id) {
 }
 
 // Job 4.
+const SHARE_ICON = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" /></svg>`;
+// About (as in Tilawati): what the app is, share the project page, feedback on GitHub, the author, the version.
+const PAGE = "https://bachkoutou.github.io/riwayat/", REPO = "https://github.com/bachkoutou/riwayat";
+async function aboutView() {
+  await load("ayahs");
+  view.innerHTML = `<div class="about-hero"><img src="/icon.png" alt="" width="88" height="88"><h1>روايات</h1>
+      <p>مراجعة روايتي ورش وقالون</p></div>
+    <div class="card"><p>نعلّم برنامج متابعة التلاوة روايتي ورش وقالون عن نافع، كي تتابع تطبيقاتٌ مثل «تلاوتي» القارئَ بروايته، لا بحفص وحدها.</p>
+      <p>ما يكتبه البرنامج مسودة، وأنتم المرجع: كل كلمة تصحّحونها وكل مقطع تسجّلونه يجعله أدقّ. تسجيلاتكم وإجاباتكم لا تُنشر، وتحذفونها متى شئتم.</p></div>
+    <button id="share" class="primary wide" type="button">${SHARE_ICON}<span>شاركوا المشروع مع شيخ تعرفونه</span></button>
+    <p id="share-note" class="share-note" role="status" hidden></p>
+    <div class="feedback">
+      <a class="pill" href="${REPO}/issues/new?template=feature.yml" target="_blank" rel="noopener">💡 اقترحوا ميزة</a>
+      <a class="pill" href="${REPO}/issues/new?template=bug.yml" target="_blank" rel="noopener">🐞 أبلغوا عن مشكلة</a>
+    </div>
+    <p class="muted small center">على GitHub، بحساب فيه، وصفحاته علنية. أما تصحيح كلمة أو قاعدة فمكانه هذا التطبيق.</p>
+    <div class="menu">
+      <a href="${PAGE}" target="_blank" rel="noopener">صفحة المشروع: الفكرة والخطوات</a>
+      <a href="${REPO}" target="_blank" rel="noopener">الشيفرة على GitHub</a>
+    </div>
+    <p class="center">صنعه <bdi>Anis Berejeb</bdi></p>
+    <p class="muted small center">مبني على <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener">Tilawa</a> (MIT، والنموذج CC BY 4.0) و<a href="https://github.com/obadx/quran-transcript" target="_blank" rel="noopener">quran-transcript</a> (MIT).
+      نص الروايتين من مجمع الملك فهد، والتلاوات من EveryAyah.</p>
+    <p class="muted small center" dir="ltr">${esc(contentVersion() || "")}</p>`;
+  const note = $("#share-note");
+  const show = (t, ms) => { note.textContent = t; note.hidden = false; setTimeout(() => { note.hidden = true; }, ms); };
+  const copy = () => navigator.clipboard?.writeText(PAGE).then(() => show("نُسخ الرابط. ألصقوه حيث شئتم.", 3000), () => show("انسخوا هذا الرابط: " + PAGE, 15000))
+    ?? show("انسخوا هذا الرابط: " + PAGE, 15000);
+  $("#share").onclick = () => {
+    const data = { title: "روايات", text: "روايات: نعلّم برنامج متابعة التلاوة روايتي ورش وقالون، والشيوخ هم المرجع.", url: PAGE };
+    if (navigator.share) return navigator.share(data).catch((e) => { if (e?.name !== "AbortError") copy(); });
+    copy();
+  };
+}
+
 async function questionsView() {
   const qs = (await load("questions")).items;
   view.innerHTML = `<h1>أسئلة</h1>${qs.map((q, i) => {
@@ -606,6 +641,7 @@ async function route() {
     if (page === "record") return arg ? await recordView(arg) : await recordList();
     if (page === "questions") return await questionsView();
     if (page === "admin") return await adminView();
+    if (page === "about") return await aboutView();
     return await home();
   } catch (e) {
     view.innerHTML = `<p>حدث خطأ: ${esc(e.message)}</p><p><a href="#/">الصفحة الرئيسية</a></p>`;

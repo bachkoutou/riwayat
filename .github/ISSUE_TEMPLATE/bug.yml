@@ -1,0 +1,25 @@
+name: "🐞 أبلغ عن مشكلة · Report a problem"
+description: "شيء لا يعمل في التطبيق كما ينبغي · Something in the app doesn't work as it should"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "هذه الصفحة علنية. تصحيح نطق كلمة أو قاعدة مكانه التطبيق نفسه، لا هنا. · This page is public. Corrections to a word or a rule belong in the app itself."
+  - type: textarea
+    id: what
+    attributes:
+      label: "ماذا حدث؟ · What happened?"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "ماذا كنتم تتوقعون؟ · What did you expect?"
+  - type: input
+    id: version
+    attributes:
+      label: "الإصدار (في «حول التطبيق») · Version (in About)"
+  - type: input
+    id: system
+    attributes:
+      label: "الجهاز · Device"

@@ -1,0 +1,14 @@
+name: "💡 اقترح ميزة · Suggest a feature"
+description: "فكرة تجعل المراجعة أيسر · An idea that would make reviewing easier"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: "ما الذي تقترحونه؟ · What would you like?"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: "لماذا؟ متى تستعملونه؟ · Why? When would you use it?"

@@ -148,3 +148,18 @@ a.back::before { content: "→"; }
 #tabs a.on svg { background: var(--soft); border-radius: 999px; padding: 2px 14px; width: 54px; box-sizing: border-box; }
 body.with-tabs main { padding-bottom: calc(env(safe-area-inset-bottom) + 6.5rem); }
 body.with-tabs .toast { bottom: calc(env(safe-area-inset-bottom) + 4.8rem); }
+
+/* About (as in Tilawati) */
+.head-end { display: inline-flex; align-items: center; gap: .5rem; }
+header a.info { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--green); }
+header a.info:active { background: var(--soft); }
+header a.info svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.about-hero { text-align: center; margin: .8rem 0 1rem; }
+.about-hero img { border-radius: 22px; box-shadow: 0 14px 34px -14px rgb(7 64 42 / .45), 0 0 0 1px rgb(11 93 59 / .15); }
+.about-hero h1 { margin: .4rem 0 0; font-size: 2rem; }
+.about-hero p { margin: 0; color: var(--muted); }
+.card p + p { margin-top: .5rem; }
+button.wide { display: inline-flex; justify-content: center; align-items: center; gap: .5rem; }
+.share-note { text-align: center; color: var(--green); font-size: .9rem; }
+.feedback { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin: 1rem 0 .3rem; }
+.center { text-align: center; }
