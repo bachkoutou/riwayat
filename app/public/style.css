@@ -74,3 +74,12 @@ button.wide { width: 100%; padding: .7rem; margin: .6rem 0 0; }
 .legend ul { list-style: none; padding: 0; margin: .4rem 0; }
 .legend li { margin: .3rem 0; }
 .legend .sg { font-size: .8rem; padding: .05rem .3rem; }
+.tiles { display: flex; flex-wrap: wrap; gap: .35rem; }
+.tile { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .3rem;
+        border-radius: .45rem; border: 1px solid var(--line); background: #fff; color: var(--ink); text-decoration: none; }
+span.tile { min-width: 1.6rem; height: 1.6rem; font-size: .8rem; vertical-align: middle; }
+.tile.done { background: var(--ok); border-color: var(--okb); }
+.tile.flagged { background: var(--bad); border-color: var(--badb); }
+.tile.part { background: #fff6df; border-color: #ecd9a4; }
+a.primary-link { display: block; text-align: center; background: var(--green); color: #fff; padding: .7rem; border-radius: .5rem;
+                 text-decoration: none; }

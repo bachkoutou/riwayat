@@ -74,11 +74,11 @@ setInterval(flush, 30000);
 async function syncMine() {
   try {
     const { answers } = await api("/api/answers/mine");
-    const local = mine;
+    // Online, the server is the reference (answers deleted there, on request, disappear here too); only the
+    // answers not sent yet are added from the phone.
     mine = {};
     for (const a of answers) mine[`${a.job}|${a.item}`] = a;
-    for (const a of queue) mine[`${a.job}|${a.item}`] = a; // not sent yet: newer than the server's
-    for (const [k, a] of Object.entries(local)) if (!mine[k]) mine[k] = a;
+    for (const a of queue) mine[`${a.job}|${a.item}`] = a;
     keep();
   } catch { /* offline: keep what the phone has */ }
 }
@@ -184,11 +184,10 @@ async function home() {
   const [ayahs, diffs, scripts, questions] = await Promise.all(["ayahs", "differences", "scripts", "questions"].map(load));
   const words = ayahs.sections.flatMap((s) => s.ayahs.flatMap((a) => a.words));
   const n = (job, ids) => ids.filter((id) => latest(job, id)).length;
-  const firstOpen = ayahs.sections.flatMap((s) => s.ayahs).find((a) => a.words.some((w) => !latest("check", w.id)));
   const jobs = [
-    ["#/check/" + (firstOpen?.id || "1:1"), "١. مراجعة الكلمات", "استمعوا للآية، وانظروا كيف ينطق البرنامج كل كلمة، واحكموا عليها.",
-      `${AR(n("check", words.map((w) => w.id)))} من ${AR(words.length)} كلمة`],
-    ["#/riwayat/1", "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
+    ["#/check", "١. مراجعة الكلمات", "استمعوا للآية، وانظروا كيف ينطق البرنامج كل كلمة، وعلّموا ما فيه خطأ.",
+      `${AR(ayahs.sections.flatMap((s) => s.ayahs).filter((a) => ["done", "flagged"].includes(ayahState(a))).length)} من ${AR(ayahs.sections.flatMap((s) => s.ayahs).length)} آية`],
+    ["#/riwayat/" + (diffs.items.find((d) => !latest("riwayat", String(d.id)))?.id || 1), "٢. نسبة الأوجه إلى الروايات", "لكل كلمة تختلف فيها الروايات: من يقرأ بكل وجه؟",
       `${AR(n("riwayat", diffs.items.map((d) => String(d.id))))} من ${AR(diffs.items.length)}`],
     ["#/record", "٣. تسجيل تلاوات الاختبار", "اقرؤوا مقاطع قصيرة: صحيحة، ومع أخطاء مقصودة.",
       `${AR(n("record", scripts.items.map((s) => s.id)))} من ${AR(scripts.items.length)}`],
@@ -253,6 +252,30 @@ const SIGNS = [
 const signsFor = (w) => SIGNS.filter((g) => (g.madd && w.madd?.length) || g.rules?.some((r) => w.rules.includes(r)));
 const badge = (g) => `<span class="sg" style="--c:${g.color}">${g.sign}</span>`;
 
+// Job 1, the list: every ayah of the sample with its state, and a button to go on from the first one not done.
+const ayahState = (a) => {
+  const v = a.words.map((w) => latest("check", w.id)?.value);
+  if (v.some((x) => x === "wrong" || x === "also")) return "flagged";
+  return v.every(Boolean) ? "done" : v.some(Boolean) ? "part" : "todo";
+};
+async function checkIndex() {
+  const ayahs = await load("ayahs");
+  const all = ayahs.sections.flatMap((s) => s.ayahs);
+  const done = all.filter((a) => ayahState(a) !== "todo" && ayahState(a) !== "part").length;
+  const first = all.find((a) => ["todo", "part"].includes(ayahState(a)));
+  view.innerHTML = `<p class="small"><a href="#/">→ الصفحة الرئيسية</a></p><h1>مراجعة الكلمات</h1>
+    <p>راجعتم ${AR(done)} من ${AR(all.length)} آية.</p>
+    ${first ? `<p><a class="primary-link" href="#/check/${first.id}">تابع من حيث توقفت ← ${esc(ayahs.sections.find((s) => s.surah === first.surah).name)} ${AR(first.ayah)}</a></p>`
+      : `<p class="note">أتممتم العيّنة كلها، جزاكم الله خيرًا. يمكنكم الرجوع إلى أي آية لتعديل إجاباتكم.</p>`}
+    <p class="muted small"><span class="tile done">✓</span> راجعتموها · <span class="tile flagged">!</span> فيها كلمات علّمتموها ·
+      <span class="tile part">…</span> بدأتموها · <span class="tile todo">١</span> لم تُراجع</p>
+    ${ayahs.sections.map((s) => {
+      const n = s.ayahs.filter((a) => ["done", "flagged"].includes(ayahState(a))).length;
+      return `<h2>${esc(s.name)} <span class="muted small">${AR(n)} من ${AR(s.ayahs.length)}</span></h2>
+        <div class="tiles">${s.ayahs.map((a) => `<a class="tile ${ayahState(a)}" href="#/check/${a.id}">${AR(a.ayah)}</a>`).join("")}</div>`;
+    }).join("")}`;
+}
+
 // Job 1: one ayah per screen, its words side by side (the text, and under it how the program says it). Every word
 // is correct unless flagged: tap a word to flag it; «الآية صحيحة…» saves the unflagged words as correct.
 async function checkView(id) {
@@ -265,7 +288,8 @@ async function checkView(id) {
   const chips = a.words.map((w) => `<button class="chip" data-id="${w.id}">
       <span class="t">${esc(w.text)}</span><span class="s">${esc(w.said)}</span><span class="sgs">${signsFor(w).map(badge).join("")}</span></button>`).join("");
   const used = SIGNS.filter((g) => a.words.some((w) => signsFor(w).includes(g)));
-  view.innerHTML = `<div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
+  view.innerHTML = `<p class="small"><a href="#/check">← قائمة الآيات</a></p>
+    <div class="nav"><a href="#/check/${prev?.id || a.id}">→ السابقة</a><b>${esc(a.name)} ${AR(a.ayah)}</b><a href="#/check/${next?.id || a.id}">التالية ←</a></div>
     <div class="player">${a.audio.map((r, k) => `<button data-play="${k}">▶ ${esc(r.name)}</button>`).join("")}</div>
     <div class="covers" id="covers"></div>
     <p class="muted small">كل كلمة صحيحة ما لم تعلّموها. اضغطوا على كلمة لتعليمها خطأً أو وجهًا آخر، أو لرؤية قواعدها. ${guideLink.replace(/<\/?p[^>]*>/g, "")}</p>
@@ -351,7 +375,7 @@ async function checkView(id) {
   });
   $("#done").onclick = () => {
     for (const w of a.words) if (!latest("check", w.id)) answer("check", w.id, "ok");
-    location.hash = next ? `#/check/${next.id}` : "#/";
+    location.hash = next ? `#/check/${next.id}` : "#/check";
   };
   paint();
 }
@@ -489,7 +513,7 @@ async function route() {
   scrollTo(0, 0);
   try {
     if (!me.consent || me.consent.version !== me.consentVersion || page === "consent") return await consentView();
-    if (page === "check") return await checkView(arg);
+    if (page === "check") return arg ? await checkView(arg) : await checkIndex();
     if (page === "riwayat") return await riwayatView(arg);
     if (page === "record") return arg ? await recordView(arg) : await recordList();
     if (page === "questions") return await questionsView();
