@@ -124,6 +124,7 @@ def _warsh_spelling(units: list[Unit]) -> None:
     # 2:13: the low mark on an initial alif followed by a vowel is naql (the hamza of the word), not wasl.
     if len(units) > 1 and units[0].wasl and LOW_STOP in units[0].marks and units[1].vowel and not units[1].sukun:
         units[0].wasl, units[0].naql = False, True
+        units[0].vowel = units[0].vowel or "i"  # 21:45 «ا۪ذَا»: the mark below stands for the hamza's kasra (draft)
     # 76:1: a ya with a sukun and a hamza mark, before an alif carrying the tanwin: ya sakin, then the hamza.
     for i, u in enumerate(list(units)):
         follow = units[i + 1] if i + 1 < len(units) else None

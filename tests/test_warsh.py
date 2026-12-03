@@ -117,5 +117,10 @@ class FromTheWholeText(unittest.TestCase):
         self.assertEqual(warsh("جَدَلاَۖ", "بَلْ", "هُمْ")[0], "جaدaلaم")
 
 
+    def test_softened_hamza_keeps_its_own_kasra(self):  # 21:45 «اُ۬لدُّعَآءَ ا۪ذَا»: the mark below, no vowel written
+        self.assertEqual(warsh("اُ۬لدُّعَآءَ", "ا۪ذَا", "مَا")[1], "ٴiذA")
+        self.assertEqual(warsh("ا۪ذَا"), ["ءiذA"])  # said alone
+
+
 if __name__ == "__main__":
     unittest.main()
