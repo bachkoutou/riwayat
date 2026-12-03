@@ -1,7 +1,8 @@
 # Draft: to the King Fahd Glorious Quran Printing Complex (KFGQPC)
 
 For the user to send (the Complex's contact form or email; its developer pages returned 404 on 2026-12-02, so the
-general contact may be needed). Add your name and contact only if you wish. Status: **draft, not sent**.
+general contact may be needed). Add your name and contact only if you wish. Status: **not sent**: on 2026-12-03 the user decided not to send it. The KFGQPC text stays local and private
+(behind the app's login); before any publication we need a text we can publish (§ "Text" in `docs/sources.md`).
 
 ---
 

@@ -9,7 +9,7 @@ be checked before use (CLAUDE.md), and the reciters have the last word on any te
 
 | Source | What | Licence | Notes |
 |---|---|---|---|
-| King Fahd Complex (KFGQPC), via `github.com/thetruetruth/quran-data-kfgqpc` | Full Unicode Uthmani text for **Warsh** and **Qaloon** (also Shouba, Doori, Soosi, Bazzi, Qumbul), as CSV/JSON/SQL/XML, with each narration's font (Warsh v10) | **None found (2026-12-02)**: KFGQPC's dev pages return 404; the mirror is third-party with no licence. Local use only until written permission | The most promising text source: the Madinah mushaf's text for each riwayah. Prefer the official files over the mirror. |
+| King Fahd Complex (KFGQPC), via `github.com/thetruetruth/quran-data-kfgqpc` | Full Unicode Uthmani text for **Warsh** and **Qaloon** (also Shouba, Doori, Soosi, Bazzi, Qumbul), as CSV/JSON/SQL/XML, with each narration's font (Warsh v10) | **None found (2026-12-02)**: KFGQPC's dev pages return 404; the mirror is third-party with no licence. Local use only until written permission | The most promising text source: the Madinah mushaf's text for each riwayah. Prefer the official files over the mirror. **2026-12-03:** the user decided not to ask KFGQPC: used locally and behind the app's login only; a publishable text is an open question for step 8. |
 | KFGQPC fonts site | Warsh font (https://fonts.qurancomplex.gov.sa/wp02/en/?p=1239), a Qaloon font announced | KFGQPC terms | Needed to display the text. |
 | QUL (qul.tarteel.ai/resources/quran-script) | **Warsh script, ayah by ayah and word by word** (`qpc-warsh`), JSON / SQLite | **None (2026-12-02)**: its licence tab says "We don't have copyright information for this resource" | Word by word = word ids, useful to line up with audio. No Qaloon script seen. |
 | QUL mushaf layouts | No Warsh/Qalun page layout seen (the list may load by script: recheck) | | The mushaf pages (page/line layout) are still an open question. |
@@ -61,3 +61,13 @@ be checked before use (CLAUDE.md), and the reciters have the last word on any te
 | quran-transcript (github.com/obadx/quran-transcript) | Hafs phonemizer behind `ref-v3` | MIT | `rewaya: hafs` only |
 | k2-fsa icefall | Zipformer2 architecture and recipe | Apache-2.0 | |
 | EveryAyah Warsh al-Fatiha (3 reciters) | Spike test audio (step 0 only, not training) | unknown | Local use only |
+
+## Decision of 2026-12-03: no outreach
+
+The user decided not to contact Tilawa's author or KFGQPC (hard to reach). Consequences:
+
+- **Weights:** we rebuild a trainable checkpoint from the published int8 v2 model ourselves (step 0 task 0.6, before
+  the first training run). The CC BY 4.0 licence already allows fine-tuning; only the starting precision is at stake.
+- **Text:** KFGQPC's Warsh and Qaloon text stays local, and is shown only to the invited reciters behind the app's
+  login. Publishing a reference or a model built from it needs, by step 8, either a text with a clear licence or our
+  own text checked word by word by the reciters.

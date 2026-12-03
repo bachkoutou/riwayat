@@ -1,7 +1,8 @@
 # Draft: to Tilawa's author (yazinsai)
 
 For the user to send, by the channel they choose (a GitHub issue on yazinsai/tilawa is public; a private message or
-email is not). Add your name and contact only if you wish. Status: **draft, not sent**.
+email is not). Add your name and contact only if you wish. Status: **not sent**: on 2026-12-03 the user decided not to send it (hard to reach); we rebuild a trainable
+checkpoint ourselves (step 0 task 0.6). Kept for the record.
 
 ---
 
