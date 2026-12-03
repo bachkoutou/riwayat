@@ -1,12 +1,12 @@
 // Run Tilawa v2 (Hafs) on a Warsh recitation and print what it hears and what it flags.
-// Usage: node scripts/baseline.mjs MODEL_DIR WAV [fromAyah toAyah]
-// With fromAyah/toAyah: a memorization session on Hafs al-Fatiha (surah 1) over that range; otherwise free recitation.
+// Usage: node scripts/baseline.mjs MODEL_DIR WAV [fromAyah toAyah [surah]]
+// With fromAyah/toAyah: a memorization session on that Hafs range (surah defaults to 1); otherwise free recitation.
 import { createTilawa, readWav } from "@tilawa/core/node";
 
-const [modelDir, wav, from, to] = process.argv.slice(2);
+const [modelDir, wav, from, to, surah = "1"] = process.argv.slice(2);
 const tilawa = await createTilawa({ modelDir, recordEvidence: true });
 const session = from
-  ? tilawa.startMemorization({ surah: 1, fromAyah: Number(from), toAyah: Number(to) })
+  ? tilawa.startMemorization({ surah: Number(surah), fromAyah: Number(from), toAyah: Number(to) })
   : tilawa.startFreeRecitation();
 const events = [];
 session.subscribe((e) => events.push(e));
