@@ -213,6 +213,7 @@ async function home() {
     ${GUIDE()}
     <div class="jobs">${jobs.map(([href, t, d, c]) => href === null ? `<div class="card muted"><b>${t}</b><br>${d}</div>` : `<a class="card" href="${href}"><span class="count">${c}</span><b>${t}</b><br><span class="muted">${d}</span></a>`).join("")}</div>
     ${me.admin ? `<p><a href="#/admin">صفحة الإدارة</a></p>` : ""}
+    <p><a href="https://bachkoutou.github.io/riwayat/" target="_blank" rel="noopener">عن المشروع: الفكرة والخطوات ←</a></p>
     <h2>بياناتكم</h2>
     <p class="muted">التسجيل: ${me.consent.training ? "موافق" : "غير موافق"} · النشر: ${me.consent.publish ? "موافق" : "غير موافق"} ·
       ذكر الاسم: ${me.consent.credit ? "موافق" : "غير موافق"}</p>
