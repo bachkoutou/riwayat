@@ -31,6 +31,8 @@ SHADDA = "\u0651"
 MADDA = {"\u0653", "\u06E4"}
 DAGGER_ALIF = "\u0670"
 SMALL_WAW, SMALL_YA = "\u06E5", "\u06E6"
+LOW_STOP = chr(0x06EA)  # Warsh: imala mark; on an initial alif, wasl or naql
+SUKUN_SIGN = chr(0x0652)
 SMALL_HIGH_YA = "\u06E7"  # a long ii after a tatweel or a ya
 IQLAB = {"\u06E2", "\u06ED"}
 TANWIN_IZHAR = {"\u064B": "a", "\u064C": "u", "\u064D": "i"}
@@ -40,6 +42,7 @@ PAUSE_SIGNS = set("\u06D6\u06D7\u06D8\u06D9\u06DA\u06DB\u06DC")
 VOWEL = {FATHA: "a", DAMMA: "u", KASRA: "i"}
 
 # The opening letters (al-huruf al-muqatta'a), as their names are said. Draft: the madd lengths are in aux, later.
+OPENING_WORDS = {"الم", "المص", "الر", "المر", "كهيعص", "طه", "طسم", "طس", "يس", "ص", "حم", "عسق", "ق", "ن"}
 LETTER_NAMES = {
     "ا": "ءaلiف", "ل": "لAم", "م": "مIم", "ص": "صAد", "ر": "رA", "ك": "كAف", "ه": "هA", "ي": "يA", "ع": "عaين",
     "ط": "طA", "س": "سIن", "ح": "حA", "ق": "قAف", "ن": "نUن",
@@ -66,6 +69,7 @@ class Unit:
     wasl: bool = False  # hamzat al-wasl at the word's start
     imala: bool = False  # Warsh: imala / taqlil mark (draft)
     soft: bool = False  # Warsh: changed or softened hamza mark (draft)
+    carrier: str | None = None  # the letter a hamza was written on, when it was a ya
     naql: bool = False  # Warsh: a word-initial bare alif with a vowel: the hamza whose vowel moved back (naql)
     marks: set = field(default_factory=set)
 
@@ -102,7 +106,7 @@ def parse_word(word: str, mushaf: str) -> list[Unit]:
                     _mushaf_marks(out[-1], len(out) - 1, mushaf, out[:-1])
                 continue
         if u.base in ("ي", DOTLESS_YA) and (HAMZA_ABOVE in m or HAMZA_BELOW in m):
-            u.base = "ء"
+            u.carrier, u.base = u.base, "ء"
         if u.base == "ٱ":  # alif wasla (Hafs)
             u.base, u.wasl = "ا", True
         _apply_marks(u)
@@ -115,6 +119,17 @@ def parse_word(word: str, mushaf: str) -> list[Unit]:
 
 def _warsh_spelling(units: list[Unit]) -> None:
     """Conventions of the KFGQPC Warsh text that need a letter's neighbours (drafts, for the reciters)."""
+    # 2:13: the low mark on an initial alif followed by a vowel is naql (the hamza of the word), not wasl.
+    if len(units) > 1 and units[0].wasl and LOW_STOP in units[0].marks and units[1].vowel and not units[1].sukun:
+        units[0].wasl, units[0].naql = False, True
+    # 76:1: a ya with a sukun and a hamza mark, before an alif carrying the tanwin: ya sakin, then the hamza.
+    for i, u in enumerate(list(units)):
+        follow = units[i + 1] if i + 1 < len(units) else None
+        if ((u.carrier or u.base == "ئ") and SUKUN_SIGN in u.marks and follow is not None and follow.base == "ا"
+                and (follow.tanwin or follow.vowel)):
+            u.base, u.carrier, u.sukun = "ي", None, True
+            units.insert(i + 1, Unit(base="ء"))
+            break
     for i, u in enumerate(units):
         prev = units[i - 1] if i else None
         follow = units[i + 1] if i + 1 < len(units) else None
@@ -222,9 +237,8 @@ def _starts_with_wasl(units: list[Unit]) -> bool:
 
 def _wasl_start_vowel(units: list[Unit], mushaf: str) -> str:
     """The vowel hamzat al-wasl takes when an ayah starts with it."""
-    first = units[0]
-    if first.vowel:  # Warsh writes it
-        return first.vowel
+    # The vowel the Warsh text writes on hamzat al-wasl is the previous word's last vowel (where to connect),
+    # not the vowel to start with: the usual rule applies to both texts.
     if len(units) > 1 and units[1].base == "ل":
         return "a"  # «ال»
     if len(units) > 2 and units[2].vowel == "u":
@@ -298,10 +312,15 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                 continue
             if base == "ل" and idx > 0 and units[idx - 1].wasl and nxt_unit is not None and nxt_unit.shadda:
                 continue
+            if base == "ل" and follow is not None and follow.base == "ه" and "لله" in letters:
+                out += ["ل", "A"]  # 1:1 (Warsh): the doubled lam of the name of Allah, written without shadda
+                continue
             if (base == "ل" and idx > 0 and units[idx - 1].wasl and follow is not None
                     and not follow.shadda and not follow.sukun):
                 out += ["ل", "a"]  # «ا\u064E\u06ECلذ\u0650ين\u064E», «ال\u064E\u0651ت\u0650ي»: the doubled lam the Warsh text leaves unmarked
                 continue
+        if u.sukun and follow is None and nxt and _first_unit_doubled(nxt):
+            continue  # 2:7 (Warsh): «م\u064Eن\u0652 ي\u064E\u0651ق\u064Fول\u064F», the text keeps the sukun but doubles the next letter: idgham
         after_tanwin = False
         if base in HAMZAS and u.madda and not u.vowel:
             out += ["ء", "A"]  # «ٱلۡأٓخِرَة»: hamza + long aa
@@ -384,6 +403,10 @@ def waqf_form(wasl: str, units: list[Unit]) -> str:
         s = s[:-1]
     if last.base == "ة" and s.endswith("ت"):
         s = s[:-1] + "ه"
+    if s.endswith("iي") and not last.shadda:
+        s = s[:-2] + "I"  # 20:13: «ل\u0650ذ\u0650ك\u0652ر\u0650ي\u064E» stopped on: a long ii
+    elif s.endswith("uو") and not last.shadda:
+        s = s[:-2] + "U"
     return s
 
 
@@ -391,13 +414,19 @@ def opening_letters(units: list[Unit]) -> str | None:
     """The sounds of a word of opening letters («الٓمٓ», «طه»), or None if the word isn't one: no short vowel, no
     sukun, no tanwin, and only letters that have names. A consonant ending one name merges into the same consonant
     starting the next («لام ميم»: one m, doubled)."""
-    if not units or any(u.vowel or u.sukun or u.tanwin for u in units):
+    if not units or any(u.sukun or u.tanwin for u in units):
         return None
-    if not all(u.base in LETTER_NAMES for u in units):
+    if not all(u.base in LETTER_NAMES or u.base in HAMZAS for u in units):
         return None
+    word = "".join("ا" if u.base in HAMZAS else u.base for u in units)
+    vowelled = any(u.vowel for u in units)
+    if vowelled and not (word in OPENING_WORDS and (any(u.madda or u.imala for u in units))):
+        return None  # a vowelled word is read as opening letters only when the Warsh text marks it so (2:1, 20:1)
     out = ""
     for u in units:
-        name = LETTER_NAMES[u.base]
+        name = LETTER_NAMES["ا" if u.base in HAMZAS else u.base]
+        if u.imala and name.endswith("A"):
+            name = name[:-1] + IMALA_LONG  # 20:1 (Warsh): the ha of «طه» with imala (draft)
         if out and out[-1] == name[0]:
             name = name[1:]
         out += name

@@ -53,5 +53,33 @@ class Spelling(unittest.TestCase):
         self.assertEqual(warsh("هَٰٓؤُلَآءِ", "ان", "كُنتُمْ"), ["هAءuلAءi", "ٴiں", "كuںتuم"])
 
 
+
+class FromTheSample(unittest.TestCase):
+    """Cases found by reading the phonemizer's output on the whole sample."""
+
+    def test_ayah_start_ignores_the_vowel_written_on_wasl(self):  # 1:1, 1:5: that vowel is the previous word's
+        self.assertEqual(warsh("اِ۬لْحَمْدُ", "لِلهِ"), ["ءaلحaمدu", "لiلAه"])
+        self.assertEqual(warsh("اُ۪هْدِنَا", "اَ۬لصِّرَٰطَ"), ["ءiهدiنa", "صiرAط"])
+
+    def test_name_of_allah_without_shadda(self):  # 1:1
+        self.assertEqual(warsh("رَبِّ", "لِلهِ", "رَبِّ"), ["رaبi", "لiلAهi", "رaب"])
+
+    def test_opening_letters_vowelled(self):  # 2:1, 20:1
+        self.assertEqual(warsh("أَلَٓمِّٓۖ", "ذَٰلِكَ"), ["ءaلiفلAمIم", "ذAلiك"])
+        self.assertEqual(warsh("طَه۪ۖ", "مَآ"), ["طAهE", "مA"])
+
+    def test_low_mark_with_a_vowel_after_is_naql(self):  # 2:13: خَلَوِ اِ۪لَيٰ
+        self.assertEqual(warsh("خَلَوِاْ", "اِ۪لَيٰ", "شَيَٰطِينِهِمْ"), ["خaلaوi", "لA", "شaيAطIنiهiم"])
+
+    def test_stop_on_ya_with_fatha(self):  # 20:13: لِذِكْرِيَ at the ayah's end
+        self.assertEqual(warsh("لِذِكْرِيَ"), ["لiذiكرI"])
+
+    def test_sukun_then_doubled_letter_merges(self):  # 2:7: مَنْ يَّقُولُ
+        self.assertEqual(warsh("مَنْ", "يَّقُولُ", "ءَامَنَّا"), ["مa", "يaقUلu", "ءAمaنA"])
+
+    def test_ya_with_sukun_then_hamza(self):  # 76:1: شَئْاٗ مَّذْكُوراً
+        self.assertEqual(warsh("شَئْاٗ", "مَّذْكُوراً"), ["شaيءa", "مaذكUرA"])
+
+
 if __name__ == "__main__":
     unittest.main()
