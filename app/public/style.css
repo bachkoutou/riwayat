@@ -95,3 +95,5 @@ a.primary-link { display: block; text-align: center; background: var(--green); c
 .rtable td.cell.on { background: var(--ok); }
 .fromto { margin: -.4rem 0 .4rem; font-size: 1.05rem; color: var(--muted); }
 .riw { display: flex; gap: .4rem; align-items: center; margin: .4rem 0 .8rem; } .riw a { margin-inline-start: auto; font-size: .9rem; }
+
+header .mark { width: 28px; height: 28px; border-radius: 7px; vertical-align: middle; margin-inline-end: .45rem; }

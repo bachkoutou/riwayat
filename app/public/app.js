@@ -240,7 +240,7 @@ function riwayahChoice() {
 function setRiwayah(r) {
   riw = r;
   localStorage.setItem("riwayat-current", r);
-  document.title = $("#top .home").textContent = `مراجعة رواية ${RIWAYAT[r]}`;
+  document.title = $("#top .home span").textContent = `مراجعة رواية ${RIWAYAT[r]}`;
 }
 function riwayahSettings() {
   view.innerHTML = `<h1>الرواية التي تراجعونها</h1>

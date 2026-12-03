@@ -83,3 +83,11 @@ For the Qalun check screen (docs/specs/2026-12-03-qalun-in-the-app.md §2, item 
 | QUL «Ali al-Huthaify [Qaloon]» (qul.tarteel.ai/resources/recitation/ali-al-huthaify-qaloon) | Surah files with **ayah timings** (JSON 1.5 KB; SQLite) | audio sizes not shown | "Not yet confirmed" | All passages, cut by the timings; **the download needs a free QUL account** (created by the user) |
 | `MoneerProject/qaloon_dataset` (Hugging Face) | 6,057 ayah clips with text, no reciter or ayah number | 9.5 GB | none stated | Too big for the app; for training (step 7), after its licence |
 | `MoneerProject/qaloon_dataset_test` | 1,388 clips, same shape | 1.0 GB | none stated | Same |
+
+## The project page and the app's look (2026-12-03)
+
+| Source | What | Licence | Use |
+|---|---|---|---|
+| Amiri Quran (copied from Tilawati's `site/fonts`) | The Quran font of the project page and the logo's «ر» | SIL Open Font License (`site/fonts/OFL-Amiri-Quran.txt`) | `site/` |
+| IBM Plex Sans Arabic (copied from Tilawati's `site/fonts`) | The page's text font | SIL Open Font License (`site/fonts/OFL-IBM-Plex-Sans-Arabic.txt`) | `site/` |
+

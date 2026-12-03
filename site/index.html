@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>روايات · مراجعة التلاوة برواية ورش وقالون</title>
+    <meta name="description" content="روايات: نعلّم برنامج متابعة التلاوة روايتي ورش وقالون عن نافع، بمراجعة الشيوخ المتقنين. ما المشروع، وما نطلبه من الشيوخ." />
+    <meta name="theme-color" content="#f7f1e3" />
+    <meta property="og:title" content="روايات · التلاوة برواية ورش وقالون" />
+    <meta property="og:description" content="نعلّم برنامج متابعة التلاوة روايتي ورش وقالون، والشيوخ هم المرجع. ما المشروع، وكيف تشاركون." />
+    <meta property="og:image" content="icon.png" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <style>
+      @font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(fonts/ibm-plex-sans-arabic-400.ttf) format("truetype"); }
+      @font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(fonts/ibm-plex-sans-arabic-700.ttf) format("truetype"); }
+      @font-face { font-family: "Amiri Quran"; font-display: swap; src: url(fonts/amiri-quran.woff2) format("woff2"); }
+
+      :root {
+        --green: #0b5d3b; --deep: #07402a; --soft: #e3eee6; --paper: #f7f1e3; --card: #fffdf7; --line: #e6dcc4;
+        --gold: #b08a3e; --ink: #1f2a24; --muted: #6b6150;
+        --sans: "Plex Arabic", system-ui, sans-serif; --quran: "Amiri Quran", serif;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html { background: var(--paper); }
+      body { font: 400 17px/1.8 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+      a { color: var(--green); }
+      section { max-width: 880px; margin: 0 auto; padding: 0 20px 56px; }
+      h2 { font-size: 26px; line-height: 1.4; color: var(--deep); }
+      h2 + .sub { margin-top: 4px; color: var(--muted); }
+
+      /* The eight-pointed star lattice of Tilawati's page, faint green on paper. */
+      .hero {
+        text-align: center; padding: calc(env(safe-area-inset-top) + 64px) 24px 56px;
+        background:
+          radial-gradient(110% 70% at 50% 0, rgb(255 253 247 / 0.95), transparent 70%),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%230b5d3b' stroke-opacity='.07' stroke-width='1.2'%3E%3Crect x='22' y='22' width='28' height='28'/%3E%3Crect x='22' y='22' width='28' height='28' transform='rotate(45 36 36)'/%3E%3C/g%3E%3C/svg%3E"),
+          var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      .logo { width: 112px; height: 112px; border-radius: 28px; box-shadow: 0 16px 40px -14px rgb(7 64 42 / 0.45), 0 0 0 1px rgb(11 93 59 / 0.15); }
+      .name { margin-top: 6px; font: 400 64px/1.8 var(--quran); color: var(--green); }
+      .tagline { font-size: clamp(26px, 6vw, 40px); font-weight: 700; line-height: 1.35; color: var(--deep); }
+      .lead { margin: 14px auto 0; max-width: 32em; font-size: 18px; color: var(--muted); }
+      .en { margin-top: 10px; font-size: 15px; color: rgb(107 97 80 / 0.75); direction: ltr; }
+      .actions { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+      .btn { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 28px; border-radius: 999px; font: 700 17px var(--sans); text-decoration: none; cursor: pointer; transition: transform 0.15s; }
+      .btn:active { transform: scale(0.97); }
+      .btn-main { background: var(--green); color: #fff; border: 0; box-shadow: 0 10px 26px -12px rgb(11 93 59 / 0.7); }
+      .btn-ghost { background: none; color: var(--green); border: 1.5px solid rgb(11 93 59 / 0.45); }
+      .note { margin-top: 12px; font-size: 14px; color: var(--muted); }
+      .share-note { margin-top: 10px; font-size: 14px; color: var(--green); }
+
+      .ayah { max-width: 760px; margin: 0 auto; padding: 40px 24px 48px; text-align: center; font: 400 30px/2.1 var(--quran); color: var(--deep); }
+      .ayah small { display: block; font: 400 14px/1.6 var(--sans); color: var(--muted); }
+
+      .cards { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+      .card { padding: 22px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+      .card .ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--soft); color: var(--green); }
+      .card h3 { margin-top: 12px; font-size: 19px; color: var(--deep); }
+      .card p { margin-top: 4px; font-size: 15.5px; color: var(--muted); }
+
+      /* One word in three riwayat. */
+      .forms { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--card); text-align: center; }
+      .forms div { padding: 16px 8px; }
+      .forms div + div { border-inline-start: 1px solid var(--line); }
+      .forms b { display: block; font-size: 14px; color: var(--muted); }
+      .forms span { font: 400 32px/2 var(--quran); color: var(--green); }
+      .forms + p { margin-top: 10px; font-size: 15px; color: var(--muted); }
+
+      /* The steps, with where we are. */
+      .steps { list-style: none; margin-top: 18px; display: grid; gap: 10px; counter-reset: s; }
+      .steps li { counter-increment: s; display: flex; gap: 14px; padding: 16px 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+      .steps li::before { content: counter(s, arabic-indic); flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--soft); color: var(--green); font-weight: 700; }
+      .steps li.done::before { content: "✓"; background: var(--green); color: #fff; }
+      .steps li.now { border: 2px solid var(--green); }
+      .steps li.now::before { background: var(--green); color: #fff; }
+      .steps b { display: block; color: var(--deep); }
+      .steps p { font-size: 15.5px; color: var(--muted); }
+      .tag { display: inline-block; margin-inline-start: 6px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; vertical-align: 2px; }
+      .tag.done { background: var(--soft); color: var(--green); }
+      .tag.now { background: var(--green); color: #fff; }
+      .tag.later { background: #f0e8d6; color: var(--muted); }
+
+      .list { list-style: none; margin-top: 16px; display: grid; gap: 8px; }
+      .list li { position: relative; padding-inline-start: 26px; }
+      .list li::before { content: ""; position: absolute; inset-inline-start: 4px; top: 0.75em; width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+
+      .join { text-align: center; }
+      .join .steps { text-align: start; }
+
+      footer { padding: 28px 24px calc(env(safe-area-inset-bottom) + 36px); border-top: 1px solid var(--line); text-align: center; font-size: 14px; color: var(--muted); }
+      footer p + p { margin-top: 6px; }
+      @media (max-width: 520px) { .forms span { font-size: 26px; } h2 { font-size: 23px; } }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <img class="logo" src="icon.png" alt="" width="112" height="112" />
+      <h1 class="name">روايات</h1>
+      <p class="tagline">التلاوة برواية ورش وقالون، لا بحفص وحدها</p>
+      <p class="lead">برامج متابعة التلاوة، ومنها تطبيق «تلاوتي»، لا تعرف اليوم إلا رواية حفص. نعلّمها روايتي ورش وقالون عن نافع، والشيوخ المتقنون هم المرجع في كل قاعدة.</p>
+      <p class="en">Teaching a Quran recitation checker the riwayat of Warsh and Qalun, with expert reciters as the authority.</p>
+      <div class="actions">
+        <a class="btn btn-main" href="https://riwayat-app.anisberejebzaytouna.workers.dev">افتح تطبيق المراجعة</a>
+        <button id="share" class="btn btn-ghost" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" /></svg>شارك</button>
+      </div>
+      <p class="note">التطبيق بدعوة فقط: انظروا «كيف تنضمّون» أسفل الصفحة.</p>
+      <p id="share-note" class="share-note" role="status" hidden>نُسخ الرابط. ألصقوه حيث شئتم.</p>
+    </header>
+
+    <p class="ayah">وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ<small>القمر ١٧</small></p>
+
+    <section>
+      <h2>الفكرة</h2>
+      <p class="sub">برنامج يسمع القارئ، ويقارن ما سمعه بما ينبغي أن يُقرأ، فينبّه إلى الخطأ.</p>
+      <div class="cards">
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z" /><path d="M12 6.5v13" /></svg></span>
+          <h3>اليوم: حفص وحده</h3>
+          <p>من يقرأ بورش أو قالون لا يجد برنامجًا يتابعه بروايته: إما أن ينبّهه على ما هو صحيح، وإما أن يسكت عن الخطأ.</p>
+        </article>
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" /><path d="m15 17 2 2 4-4" /></svg></span>
+          <h3>ما نصنعه</h3>
+          <p>نكتب للبرنامج كيف تُنطق كل كلمة في رواية ورش، ثم قالون: المدود والهمز والإمالة والنقل وسائر الأصول والفرش.</p>
+        </article>
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span>
+          <h3>الشيوخ هم المرجع</h3>
+          <p>ما يكتبه البرنامج مسودة، لا يُعتمد حتى يؤكّده شيخ متقن للرواية. لا قاعدة تُعدّ صحيحة إلا بشهادتكم.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>مثال: كلمة واحدة في ثلاث روايات</h2>
+      <div class="forms">
+        <div><b>حفص</b><span>يُؤْمِنُونَ</span></div>
+        <div><b>ورش</b><span>يُومِنُونَ</span></div>
+        <div><b>قالون</b><span>يُؤْمِنُونَ</span></div>
+      </div>
+      <p>ورش يُبدل الهمزة الساكنة واوًا، فإن قرأ قارئ بورش «يُؤْمِنُونَ» بالهمز فقد قرأ بغير روايته. ينبغي للبرنامج أن يعرف هذا وأمثاله آلاف المرات في القرآن.</p>
+    </section>
+
+    <section>
+      <h2>الخطوات</h2>
+      <p class="sub">ورش أولًا، وقالون معه بالخطوات نفسها.</p>
+      <ol class="steps">
+        <li class="done"><div><b>كتابة قواعد الرواية <span class="tag done">تمّ</span></b><p>برنامج يكتب كيف تُقرأ كل كلمة برواية ورش أو قالون. هي «ورقة الإجابة» التي تُقارن بها التلاوة، وهي مسودة إلى الآن.</p></div></li>
+        <li class="now"><div><b>مراجعة الشيوخ <span class="tag now">الآن</span></b><p>في تطبيق على الهاتف، يصحّح الشيوخ ما أخطأ فيه البرنامج، ويسجّلون مقاطع قصيرة. هنا نحتاج إليكم.</p></div></li>
+        <li><div><b>القرآن كله <span class="tag later">بعدها</span></b><p>تُطبَّق القواعد المصحّحة على القرآن كله، ويُعاد إلى الشيوخ ما تغيّر فقط.</p></div></li>
+        <li><div><b>اختبار البرنامج بتلاواتكم <span class="tag later">بعدها</span></b><p>نُسمعه تلاواتكم المسجّلة ونعدّ: كم خطأً كشف، وكم مرة نبّه على ما هو صحيح. أصوات لم يسمعها البرنامج من قبل هي الاختبار الصادق.</p></div></li>
+        <li><div><b>تعليم البرنامج إن لزم <span class="tag later">إن لزم</span></b><p>البرنامج الحالي تعلّم السماع على حفص. إن لم يكفِ لتمييز أوجه ورش وقالون، دُرِّب على تلاوات منشورة لقرّاء معروفين.</p></div></li>
+        <li><div><b>في «تلاوتي» <span class="tag later">في الختام</span></b><p>يختار القارئ روايته: حفص أو ورش أو قالون، ويتابعه التطبيق بها.</p></div></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>ما نطلبه من الشيوخ</h2>
+      <p class="sub">في تطبيق على الهاتف، بجلسات قصيرة متى شئتم. كل عمل يُحفظ فورًا، وتكملون من حيث توقفتم.</p>
+      <div class="cards">
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4 10-10" /></svg></span>
+          <h3>مراجعة الكلمات</h3>
+          <p>تستمعون إلى الآية بصوت قارئ معروف، وترون تحت كل كلمة كيف ينطقها البرنامج. كل كلمة صحيحة ما لم تعلّموها: تضغطون فقط على ما فيه خطأ أو وجه آخر.</p>
+        </article>
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></svg></span>
+          <h3>نسبة الأوجه إلى الروايات</h3>
+          <p>جدول بالكلمات التي تختلف فيها حفص وورش وقالون: تؤكّدون بلمسة من قرأ بكل وجه.</p>
+        </article>
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span>
+          <h3>تسجيل مقاطع قصيرة</h3>
+          <p>مقاطع من بضع آيات، كل مقطع مرتين: مرة كما تعلّمتموه، ومرة نطلب فيها تغيير كلمات معيّنة عمدًا (بوجه حفص مثلًا). بها نعرف هل يكشف البرنامج الخطأ.</p>
+        </article>
+        <article class="card">
+          <span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg></span>
+          <h3>أسئلة</h3>
+          <p>ما يختاره القارئ من الأوجه الجائزة، كمقدار مدّ البدل في ورش، أو صلة ميم الجمع في قالون، لنقبل كل وجه صحيح.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>تسجيلاتكم وإجاباتكم</h2>
+      <ul class="list">
+        <li>لا يُحفظ شيء قبل موافقتكم في أول دخول.</li>
+        <li>تُحفظ في حساب خاص بالمشروع، لا يراها إلا صاحبه، ولا تُعطى لأحد ولا تُنشر.</li>
+        <li>تُستعمل لمراجعة القواعد، ولاختبار البرنامج وتدريبه.</li>
+        <li>لا تدخل في شيء يُنشر إلا بإذن منفصل منكم، ولا يُذكر اسمكم إلا إن أردتم.</li>
+        <li>تحذفونها متى شئتم بزرّ في التطبيق، فتُحذف فورًا.</li>
+        <li>لا إعلانات ولا تتبّع.</li>
+      </ul>
+    </section>
+
+    <section class="join">
+      <h2 id="join">كيف تنضمّون</h2>
+      <ol class="steps">
+        <li><div><b>تواصلوا مع من أرسل إليكم هذه الصفحة</b><p>يضيف بريدكم الإلكتروني إلى قائمة المدعوّين، ويخبركم بالرواية التي تراجعونها: ورش أو قالون أو كلتاهما.</p></div></li>
+        <li><div><b>افتحوا التطبيق على هاتفكم</b><p>تكتبون بريدكم، فيصلكم رمز تدخلون به. لا كلمة مرور.</p></div></li>
+        <li><div><b>اقرؤوا الموافقة، ثم ابدؤوا</b><p>في التطبيق «طريقة المراجعة» تشرح كل شيء بمثال.</p></div></li>
+      </ol>
+      <div class="actions"><a class="btn btn-main" href="https://riwayat-app.anisberejebzaytouna.workers.dev">افتح تطبيق المراجعة</a></div>
+    </section>
+
+    <footer>
+      <p>مبني على مشروع <a href="https://github.com/yazinsai/tilawa">Tilawa</a> المفتوح المصدر (الشيفرة MIT، والنموذج CC BY 4.0، مع ذكر مصادر تدريبه)، و<a href="https://github.com/obadx/quran-transcript">quran-transcript</a> (MIT).</p>
+      <p>نص الروايتين من مجمع الملك فهد لطباعة المصحف الشريف، والتلاوات المسموعة في التطبيق من EveryAyah.</p>
+      <p>الخطّان Amiri Quran وIBM Plex Sans Arabic (SIL Open Font License).</p>
+    </footer>
+    <script>
+      // Share this page: the system's share sheet where there is one, else the link copied.
+      (function () {
+        var note = document.getElementById("share-note"), timer = 0;
+        function show(text, ms) {
+          note.textContent = text; note.hidden = false;
+          clearTimeout(timer); timer = setTimeout(function () { note.hidden = true; }, ms);
+        }
+        function copy(url) {
+          var byHand = function () { show("انسخوا هذا الرابط: " + url, 15000); };
+          if (!navigator.clipboard || !navigator.clipboard.writeText) return byHand();
+          navigator.clipboard.writeText(url).then(function () { show("نُسخ الرابط. ألصقوه حيث شئتم.", 3000); }, byHand);
+        }
+        document.getElementById("share").addEventListener("click", function () {
+          var data = { title: document.title, text: "روايات: نعلّم برنامج متابعة التلاوة روايتي ورش وقالون، والشيوخ هم المرجع.", url: location.href.split("#")[0] };
+          if (navigator.share) { navigator.share(data).catch(function (e) { if (!e || e.name !== "AbortError") copy(data.url); }); return; }
+          copy(data.url);
+        });
+      })();
+    </script>
+  </body>
+</html>
