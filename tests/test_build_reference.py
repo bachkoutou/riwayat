@@ -45,6 +45,14 @@ class Build(unittest.TestCase):
         self.assertEqual(ref["inventory"]["id"], "tilawa-atomic-v3")
         self.check(ref)
 
+    def test_basmala_as_1_1_for_today_s_engine(self):  # the engine takes the basmala from 1:1 (tracker.js)
+        ref = build(WARSH, INVENTORY, TILAWA_REF, sample=True, tilawa_inventory=True, engine_basmala=True)
+        fatiha = [a for a in ref["ayahs"] if a["s"] == 1]
+        self.assertEqual([a["a"] for a in fatiha], list(range(1, 9)))
+        self.assertEqual(fatiha[0]["p"], "بiسمi|لAهi|رaحمAنi|رaحIم")
+        self.assertEqual(fatiha[1]["w"][0], "اِ۬لْحَمْدُ")
+        self.check(ref)
+
 
 if __name__ == "__main__":
     unittest.main()

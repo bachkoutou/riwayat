@@ -3,6 +3,8 @@
 Usage: python3 -I tools/build_reference.py WARSH_JSON INVENTORY_JSON TILAWA_REF_JSON OUT_JSON [--all] [--tilawa]
 
   --all      the whole text (default: the step 1 sample)
+  --engine-basmala  for today's engine only: it takes the basmala from 1:1, so al-Fatiha gets the basmala (from
+             27:30) as 1:1 and its ayahs move by one, as in Hafs. Not for training (Madani count: no basmala ayah).
   --tilawa   use Tilawa's inventory, each new sound replaced by its nearest old one, so today's model can be run
              with it (task 1.11); without it, the inventory riwayat-warsh-v0 (for training)
 
@@ -34,7 +36,8 @@ def to_tilawa(entry: dict, mapping: dict) -> dict:
     return out
 
 
-def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_inventory=False) -> dict:
+def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_inventory=False,
+          engine_basmala=False) -> dict:
     with open(inventory_path, encoding="utf-8") as f:
         ours = json.load(f)
     with open(tilawa_ref_path, encoding="utf-8") as f:
@@ -42,6 +45,12 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_in
     ayahs = load_kfgqpc(warsh_path)
     keys = sorted(ayahs) if not sample else [(s, a) for s, a0, a1, _ in SAMPLE for a in range(a0, a1 + 1)]
     entries = [ayah_entry(s, a, ayahs[(s, a)].words, mushaf="warsh") for s, a in keys]
+    if engine_basmala:
+        for e in entries:
+            if e["s"] == 1:
+                e["a"] += 1
+        basmala = ayah_entry(1, 1, ayahs[(27, 30)].words[-4:], mushaf="warsh")
+        entries.insert(next(i for i, e in enumerate(entries) if e["s"] == 1), basmala)
     if tilawa_inventory:
         old = ours["extends"]["size"]
         mapping = {v["char"]: v["nearest"] for v in ours["vocab"][old:]}
@@ -61,7 +70,8 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_in
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    ref = build(*args[:3], sample="--all" not in sys.argv, tilawa_inventory="--tilawa" in sys.argv)
+    ref = build(*args[:3], sample="--all" not in sys.argv, tilawa_inventory="--tilawa" in sys.argv,
+                engine_basmala="--engine-basmala" in sys.argv)
     with open(args[3], "w", encoding="utf-8") as f:
         json.dump(ref, f, ensure_ascii=False, separators=(",", ":"))
     print(len(ref["ayahs"]), "ayahs ->", args[3])
