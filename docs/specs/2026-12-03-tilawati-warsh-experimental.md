@@ -1,7 +1,8 @@
 # Design: an experimental Tilawati for Warsh
 
 Status: **draft** (2026-12-03), asked by the user: try our Warsh work in Tilawati now, while the reciters review the
-rules, as an experimental copy only the user (and whoever they give the link to) uses. Step 5a of the design
+rules, as a separate experimental app, **Tilawati v2**, behind the same login and the same list of people as the
+review app. Step 5a of the design
 (`2026-12-02-design.md` §4.5): today's model with our Warsh reference, here in a real app instead of on the Mac.
 
 ## 1. What it tests, and what it can't
@@ -27,11 +28,18 @@ rules, as an experimental copy only the user (and whoever they give the link to)
 - **Build:** a build setting `VITE_RIWAYAH=warsh` chooses the Warsh files; without it, Tilawati builds exactly as
   today. The experimental copy is Warsh only (Qalun the same way later): no switch inside one app, so the Hafs app
   can't be affected.
-- **Address:** its own Worker, `tilawati-warsh` (`tilawati-warsh.anisberejebzaytouna.workers.dev`), public (the user's
-  decision on the text, 2026-12-03), not linked from the public Tilawati at first. A link from Tilawati's settings can
-  come once it works. Its own origin, so its offline cache and saved sessions never mix with the Hafs app's.
-- **Name:** «تلاوتي · ورش (تجريبي)», with a line saying it is experimental and its rules are drafts awaiting the
+- **Address:** its own Worker, `tilawati-v2` (`tilawati-v2.anisberejebzaytouna.workers.dev`). Its own origin, so its
+  offline cache and saved sessions never mix with the Hafs app's, and the public Tilawati is untouched.
+- **Who can open it (the user's choice, 2026-12-03):** behind Cloudflare Access, with the **same policy as the review
+  app (`riwayat-reciters`)**: the same people, the same email and one-time code (usually no second code: one Access
+  session for the account). The user adds the Access application in the dashboard, guided, before the first deploy;
+  emails stay with the user. People who use the public Tilawati get v2 when the user adds them to that list. A link
+  «جرّب تلاوتي ٢» from the public Tilawati's settings is a later decision (it changes the public app).
+- **Name:** «تلاوتي ٢ · ورش (تجريبي)», with a line saying it is experimental and its rules are drafts awaiting the
   reciters.
+- **Access and the app's files:** the model comes from tilawa.dev as today (not behind the login); the app's own files
+  (the text, the reference) are behind it. The service worker and the installed app must keep working with the
+  login (checked on the iPhone in step 4).
 
 ## 3. What changes in Tilawati (on the branch)
 
@@ -57,7 +65,8 @@ rules, as an experimental copy only the user (and whoever they give the link to)
 
 1. The Warsh files (here), tested.
 2. The branch in Tilawati, run locally; the user tries it on the Mac.
-3. **Deploy `tilawati-warsh`: needs the user's yes to that deploy.**
+3. **The Access application for `tilawati-v2` (the user, guided), then deploy `tilawati-v2`: needs the user's yes to
+   that deploy.**
 4. The user tries it on the iPhone (Tilawati's rule: microphone features aren't done until tried on the device);
    then the reciters, if the user wants.
 5. In parallel, the same reference scored on the reciters' test recordings on the Mac (step 5a): the numbers behind
