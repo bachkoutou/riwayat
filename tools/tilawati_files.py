@@ -1,6 +1,8 @@
-"""Write the Warsh files Tilawati v2 reads (docs/specs/2026-12-03-tilawati-warsh-experimental.md).
+"""Write the Warsh (or Qalun) files Tilawati reads (docs/specs/2026-12-03-tilawati-warsh-experimental.md).
 
-Usage: python3 -I tools/tilawati_files.py WARSH_JSON INVENTORY_JSON TILAWA_REF_JSON OUT_DIR
+Usage: python3 -I tools/tilawati_files.py TEXT_JSON INVENTORY_JSON TILAWA_REF_JSON OUT_DIR [--mushaf=qaloon]
+
+For Qalun (Tilawati's third mushaf), the same files from the KFGQPC Qaloon text, with reference-qalun.json.
 
 Writes, in Tilawati's own shapes (its public/quran.json, quran-text.txt, mushaf.json, and a ref-v3 reference):
   quran.json            the KFGQPC Warsh text, Madani numbering, one entry per reference ayah
@@ -38,9 +40,14 @@ def _page(row) -> int:
     return int(str(row["page"]).split("-")[0])  # «85-86»: an ayah over two pages starts on the first
 
 
-def build(warsh_path, inventory_path, tilawa_ref_path) -> dict:
+# Tilawati's name for each riwayah (its reference file is reference-<name>.json).
+TILAWATI_NAME = {"warsh": "warsh", "qaloon": "qalun"}
+TEXT_NAME = {"warsh": "Warsh", "qaloon": "Qaloon"}
+
+
+def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh") -> dict:
     ref = build_reference(warsh_path, inventory_path, tilawa_ref_path, sample=False, tilawa_inventory=True,
-                          engine_basmala=True)
+                          engine_basmala=True, mushaf=mushaf)
     with open(warsh_path, encoding="utf-8") as f:
         rows = {(r["sura_no"], r["aya_no"]): r for r in json.load(f)}
     basmala = " ".join(ref["ayahs"][0]["w"])
@@ -58,8 +65,8 @@ def build(warsh_path, inventory_path, tilawa_ref_path) -> dict:
     first = lambda values, v: bisect.bisect_left(values, v)  # noqa: E731
     pages = [p for p, _ in place]
     juz = [j for _, j in place]
-    mushaf = {
-        "source": "KFGQPC Warsh v10 (page and juz of each ayah)",
+    pages_and_juz = {
+        "source": f"KFGQPC {TEXT_NAME[mushaf]} v10 (page and juz of each ayah)",
         "pages": [first(pages, p) for p in range(1, 605)],
         "juz": [first(juz, j) for j in range(1, 31)],
         "verses": {f"{v['surah']}:{v['ayah']}": v["text_uthmani"] for v, (p, _) in zip(quran, place)
@@ -74,11 +81,11 @@ def build(warsh_path, inventory_path, tilawa_ref_path) -> dict:
     field = {"names": [names[s][0] for s in range(1, 115)], "namesAr": [names[s][1] for s in range(1, 115)],
              "ayahs": counts, "words": [len(a["w"]) for a in ref["ayahs"]]}
     return {"quran.json": quran, "quran-text.txt": "\n".join(v["text_uthmani"] for v in quran),
-            "mushaf.json": mushaf, "field.json": field, "reference-warsh.json": ref}
+            "mushaf.json": pages_and_juz, "field.json": field, f"reference-{TILAWATI_NAME[mushaf]}.json": ref}
 
 
-def main(warsh_path, inventory_path, tilawa_ref_path, out_dir):
-    files = build(warsh_path, inventory_path, tilawa_ref_path)
+def main(warsh_path, inventory_path, tilawa_ref_path, out_dir, mushaf="warsh"):
+    files = build(warsh_path, inventory_path, tilawa_ref_path, mushaf=mushaf)
     os.makedirs(out_dir, exist_ok=True)
     for name, data in files.items():
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
@@ -90,4 +97,5 @@ def main(warsh_path, inventory_path, tilawa_ref_path, out_dir):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(*args[:4], mushaf=next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--mushaf=")), "warsh"))

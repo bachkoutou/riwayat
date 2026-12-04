@@ -99,5 +99,42 @@ class Files(unittest.TestCase):
         json.dumps(self.ref)
 
 
+
+QALOON = os.path.join(ROOT, "data", "raw", "kfgqpc", "QaloonData_v10.json")
+
+
+@unittest.skipUnless(all(map(os.path.exists, (QALOON, TILAWA_REF))), "texts or Tilawa not installed")
+class QalunFiles(unittest.TestCase):
+    """The same files for Qalun (Abu Nashit, from al-Shatibiyya): Tilawati's third mushaf, every rule a draft."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.files = build(QALOON, INVENTORY, TILAWA_REF, mushaf="qaloon")
+        cls.quran = cls.files["quran.json"]
+        cls.ref = cls.files["reference-qalun.json"]
+        cls.at = {(v["surah"], v["ayah"]): v for v in cls.quran}
+
+    def test_the_files_named_for_qalun(self):
+        self.assertEqual(sorted(self.files), ["field.json", "mushaf.json", "quran-text.txt", "quran.json", "reference-qalun.json"])
+
+    def test_the_qalun_text_and_reference_agree_word_by_word(self):
+        self.assertEqual(len(self.quran), 6214 + 1)
+        for v, a in zip(self.quran, self.ref["ayahs"]):
+            self.assertEqual(split_display_words(v["text_uthmani"], v["surah"], v["ayah"]), a["w"], (v["surah"], v["ayah"]))
+
+    def test_it_is_qaluns_text_not_warshs(self):
+        self.assertIn("يُؤْمِنُونَ", self.at[(2, 2)]["text_uthmani"])  # the hamza kept (Warsh: «يُومِنُونَ»)
+        self.assertTrue(self.at[(1, 2)]["text_uthmani"].startswith("اِ۬لْحَمْدُ"))
+        self.assertEqual(self.ref["profile"]["rewaya"], "qaloon")
+        self.assertIn("Abu Nashit", self.ref["profile"]["tariq"])
+        self.assertIn("Qaloon", self.ref["source"])
+        self.assertIn("Qaloon", self.files["mushaf.json"]["source"])
+
+    def test_the_reference_is_in_tilawas_inventory(self):
+        tokens = set(self.ref["inventory"]["compact_tokens"])
+        for a in self.ref["ayahs"]:
+            self.assertLessEqual(set(a["p"]) - {"|"}, tokens, (a["s"], a["a"]))
+
+
 if __name__ == "__main__":
     unittest.main()
