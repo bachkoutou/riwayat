@@ -628,6 +628,10 @@ async function aboutView() {
       <a href="${PAGE}" target="_blank" rel="noopener">صفحة المشروع: الفكرة والخطوات</a>
       <a href="${REPO}" target="_blank" rel="noopener">الشيفرة على GitHub</a>
     </div>
+    <h2 class="menu-title">مشاريعنا الأخرى</h2>
+    <div class="menu">
+      <a href="https://bachkoutou.github.io/tilawati/" target="_blank" rel="noopener"><span class="project"><img src="/tilawati-icon.png" alt="" width="44" height="44"><span><b>تلاوتي</b><small>يتابعك كلمةً كلمة وأنت تقرأ من حفظك: حفص وورش وقالون</small></span></span></a>
+    </div>
     <p class="center">صنعه <bdi>Anis Berejeb</bdi></p>
     <p class="muted small center">مبني على <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener">Tilawa</a> (MIT، والنموذج CC BY 4.0) و<a href="https://github.com/obadx/quran-transcript" target="_blank" rel="noopener">quran-transcript</a> (MIT).
       نص الروايتين من مجمع الملك فهد، والتلاوات من EveryAyah.</p>
