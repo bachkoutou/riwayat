@@ -28,6 +28,8 @@ Work across Riwayat and Tilawati is coordinated from `/Users/aberejeb/quran-apps
 - Credit what we build on: Tilawa (code MIT, model weights CC BY 4.0, plus the attribution of its training data),
   quran-transcript (MIT), and every text or audio source.
 - Nothing is published (GitHub repository, Hugging Face, a deployed app) without the user's yes to that publication.
+  One exception (the user's decision, 2026-12-04): Tilawati's test bench `tilawati-v2` (behind Access) is deployed
+  without asking. The review app still needs a yes for each deploy.
 - The user's name and email are private: never put them in requests to outside services.
 
 ## How to work
