@@ -20,7 +20,7 @@ from phonemizer.reference import MADD_CLASSES, ayah_entry  # noqa: E402
 from phonemizer.text import load_kfgqpc  # noqa: E402
 from review_sheet import SAMPLE  # noqa: E402
 
-PROFILE = {"rewaya": "warsh", "tariq": "al-Azraq (draft: the reciters decide)", "status": "draft",
+PROFILE = {"rewaya": "warsh", "tariq": "al-Azraq, from al-Shatibiyya", "status": "draft",
            "madd_monfasel_len": 6, "madd_mottasel_len": 6, "madd_mottasel_waqf": 6, "madd_aared_len": [2, 4, 6],
            "madd_badal_len": [2, 4, 6]}
 

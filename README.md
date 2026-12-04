@@ -1,6 +1,7 @@
 # Riwayat
 
-Teaching a Quran recitation checker the riwayat of **Warsh** and **Qalun** (from Nafi'), so apps like
+Teaching a Quran recitation checker the riwayat of **Warsh** (via al-Azraq) and **Qalun** (via Abu Nashit), from
+Nafi', both from al-Shatibiyya as in the Madinah mushafs, so apps like
 [Tilawati](https://github.com/bachkoutou/tilawati) can follow a recitation in those readings, not only in Hafs.
 Expert reciters are the authority: every rule the program writes is a draft until a reciter confirms it.
 

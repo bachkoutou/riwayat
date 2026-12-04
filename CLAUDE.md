@@ -1,6 +1,7 @@
 # Riwayat
 
-Teach a Quran recitation model to follow the riwayat of Warsh and Qalun (from Nafi'), so apps like Tilawati
+Teach a Quran recitation model to follow the riwayat of Warsh and Qalun (from Nafi'; Warsh via al-Azraq, Qalun via
+Abu Nashit, both from al-Shatibiyya, as the Madinah mushafs: the user's decision, 2026-12-04), so apps like Tilawati
 (`/Users/aberejeb/tilawati`) can check a recitation in those readings, not only in Hafs. Warsh first (more public
 audio), then Qalun. The user has reciters for both, with time to give: accuracy matters more than speed.
 
