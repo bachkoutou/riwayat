@@ -1,0 +1,8 @@
+// A placeholder for tilawati-v2, deployed first so Cloudflare Access can be turned on before the real app goes there
+// (docs/specs/2026-12-03-tilawati-warsh-experimental.md, step 3). Static, no code, no bindings.
+{
+  "name": "tilawati-v2",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "assets": { "directory": "./public" }
+}
