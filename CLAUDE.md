@@ -7,6 +7,9 @@ audio), then Qalun. The user has reciters for both, with time to give: accuracy 
 
 Start with `docs/handoff.md`: what was decided, why, and the first steps.
 
+Work across Riwayat and Tilawati is coordinated from `/Users/aberejeb/quran-apps` (its `CLAUDE.md` and
+`docs/briefing.md`; the user's decision, 2026-12-04).
+
 ## Hard rules
 
 - Never create, modify, or delete anything outside this folder, except in `/Users/aberejeb/tilawati` as below.
