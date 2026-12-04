@@ -14,10 +14,12 @@ class TheProjectPage(unittest.TestCase):
         join = HTML[HTML.index('id="join"'):HTML.index("</section>", HTML.index('id="join"'))]
         self.assertIn('<a href="mailto:anis.berejeb@gmail.com">anis.berejeb@gmail.com</a>', join)
 
-    def test_the_footer_links_to_tilawati_as_another_project(self):
-        footer = HTML[HTML.index("<footer>"):HTML.index("</footer>")]
-        self.assertIn('مشاريعنا الأخرى: <a href="https://bachkoutou.github.io/tilawati/">تلاوتي</a>', footer)
-
+    def test_our_other_projects_shows_tilawati_as_a_card_with_its_logo_before_the_footer(self):
+        at = HTML.index('<section class="sister-projects">')
+        self.assertLess(at, HTML.index("<footer>"))
+        self.assertRegex(HTML[at:], r'^<section class="sister-projects">\s*<h2>مشاريعنا الأخرى</h2>\s*'
+                         r'<a class="sister" href="https://bachkoutou.github.io/tilawati/"><img src="tilawati-icon.png"')
+        self.assertTrue(os.path.getsize(os.path.join(ROOT, "site", "tilawati-icon.png")) > 1000)
 
 if __name__ == "__main__":
     unittest.main()

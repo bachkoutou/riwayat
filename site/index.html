@@ -26,6 +26,11 @@
       body { font: 400 17px/1.8 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
       a { color: var(--green); }
       section { max-width: 880px; margin: 0 auto; padding: 0 20px 56px; }
+      .sister-projects { max-width: 640px; text-align: center; }
+      .sister { margin-top: 16px; display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 20px; text-align: start; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); }
+      .sister img { flex: none; border-radius: 14px; }
+      .sister b { display: block; font-size: 20px; color: var(--deep); }
+      .sister small { display: block; margin-top: 2px; font-size: 15px; line-height: 1.7; color: var(--muted); }
       h2 { font-size: 26px; line-height: 1.4; color: var(--deep); }
       h2 + .sub { margin-top: 4px; color: var(--muted); }
 
@@ -205,9 +210,13 @@
       <div class="actions"><a class="btn btn-main" href="https://riwayat-app.anisberejebzaytouna.workers.dev">افتح تطبيق المراجعة</a></div>
     </section>
 
+    <section class="sister-projects">
+      <h2>مشاريعنا الأخرى</h2>
+      <a class="sister" href="https://bachkoutou.github.io/tilawati/"><img src="tilawati-icon.png" alt="" width="56" height="56"><span><b>تلاوتي</b><small>اقرأ القرآن من حفظك، ويتابعك كلمةً كلمة على المصحف، بحفص وورش وقالون. صوتك لا يغادر هاتفك.</small></span></a>
+    </section>
+
     <footer>
       <p>صنعه <bdi>Anis Berejeb</bdi> · الشيفرة مفتوحة على <a href="https://github.com/bachkoutou/riwayat">GitHub</a></p>
-      <p>مشاريعنا الأخرى: <a href="https://bachkoutou.github.io/tilawati/">تلاوتي</a>، تطبيق يتابعك كلمةً كلمة وأنت تقرأ من حفظك، بحفص وورش وقالون.</p>
       <p>مبني على مشروع <a href="https://github.com/yazinsai/tilawa">Tilawa</a> المفتوح المصدر (الشيفرة MIT، والنموذج CC BY 4.0، مع ذكر مصادر تدريبه)، و<a href="https://github.com/obadx/quran-transcript">quran-transcript</a> (MIT).</p>
       <p>نص الروايتين من مجمع الملك فهد لطباعة المصحف الشريف، والتلاوات المسموعة في التطبيق من EveryAyah.</p>
       <p>الخطّان Amiri Quran وIBM Plex Sans Arabic (SIL Open Font License).</p>
