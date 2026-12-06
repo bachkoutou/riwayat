@@ -1,6 +1,7 @@
 """Write the Hafs forms for Tilawati v2: each Warsh word that Hafs reads differently, with the sounds around it (the
 word before, the word, the word after, in the same ayah) read the Warsh way and the Hafs way, then the word itself both
-ways (shown to the reciter: heard «وَلَا» for «فَلَا»). The app listens to that
+ways (shown to the reciter: heard «وَلَا» for «فَلَا»), and the rule that makes the difference (RULES: النقل, إبدال
+الهمزة, صلة ميم الجمع, ياء الإضافة, فرش الحروف), so the app can judge and name each its own way. The app listens to that
 stretch both ways and turns the word red when the Hafs way was clearly heard (فَلَا يَخَافُ read وَلَا, مَلِكِ read
 مَالِكِ, يُومِنُونَ read يُؤْمِنُونَ).
 
@@ -21,11 +22,54 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from differences import key  # noqa: E402
+from phonemizer.core import ayah_detail  # noqa: E402
 from phonemizer.reference import ayah_entry  # noqa: E402
 from phonemizer.text import load_kfgqpc  # noqa: E402
 
 
 VOWELS = "aiuAIU"
+
+# What makes a word read differently in Warsh, as the reciter will read it in the note (قراءة حفص · النقل).
+RULES = {
+    "naql": "النقل",
+    "ibdal": "إبدال الهمزة",
+    "hamza": "الهمز",
+    "silat-mim": "صلة ميم الجمع",
+    "ya-idafa": "ياء الإضافة",
+    "farsh": "فرش الحروف",
+    "other": "غير ذلك",
+}
+
+
+def _skeleton(x: str) -> str:
+    return "".join(c for c in x if c not in VOWELS)
+
+
+def rule_of(ws: str, hs: str, rules: list, next_pair=None) -> str:
+    """Which rule makes the Warsh word `ws` differ from the Hafs word `hs` (both sounds). `next_pair`: the next word's
+    (Warsh, Hafs) sounds when it differs too (the hamza moved onto this word, النقل)."""
+    sw, sh = _skeleton(ws), _skeleton(hs)
+    if "silat-mim" in rules and ws.endswith("U") and not hs.endswith("U"):
+        return "silat-mim"
+    if ws.endswith("يa") and hs.endswith("I"):
+        return "ya-idafa"
+    # The next word's hamza dropped and its vowel said on this word's last sound (قَدَ افْلَحَ, عَذَابٌ اَلِيمٌ), or the
+    # whole of this word carried into the next (اَنْ said with the next word).
+    if next_pair and "ء" in _skeleton(next_pair[1]) and "ء" not in _skeleton(next_pair[0])[:1] and (not ws or (ws.startswith(hs) and ws[len(hs):] and all(c in VOWELS for c in ws[len(hs):]))):
+        return "naql"
+    if "ء" in sh and sw.replace("ء", "") == sh.replace("ء", ""):
+        k = hs.index("ء") if "ء" not in sw else next((i for i, c in enumerate(hs) if c == "ء" and hs[:i + 1].count("ء") > ws[:i + 1].count("ء")), hs.index("ء"))
+        before, after = hs[k - 1:k], hs[k + 1:k + 2]
+        # A hamza with no vowel after a vowel (يُؤْمِنُونَ): said as a long vowel in Warsh.
+        if before in "aiu" and before and (not after or after not in VOWELS):
+            return "ibdal"
+        return "naql"
+    # A hamza said as a و or ي (يُوَاخِذُكُمْ).
+    if "ء" in sh and any(sh.replace("ء", c, 1) == sw for c in "وي"):
+        return "ibdal"
+    if "ء" in sh or "ء" in sw:
+        return "hamza"
+    return "farsh"
 
 
 def surah_words(ayahs, s, mushaf, table):
@@ -35,9 +79,10 @@ def surah_words(ayahs, s, mushaf, table):
         if ss != s:
             continue
         sounds = ayah_entry(s, a, ay.words, mushaf=mushaf)["p"].translate(table).split("|")
+        rules = [d["rules"] for d in ayah_detail(ay.words, mushaf=mushaf)]
         n = len(ay.words)
         for i, (text, p) in enumerate(zip(ay.words, sounds)):
-            out.append({"ref": (s, a, i + 1), "text": text, "sounds": p, "first": i == 0, "last": i == n - 1})
+            out.append({"ref": (s, a, i + 1), "text": text, "sounds": p, "rules": rules[i], "first": i == 0, "last": i == n - 1})
     return out
 
 
@@ -72,10 +117,12 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None) -> dict:
             if ws == hs:
                 continue
             _, a, n = w[i]["ref"]
-            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i]]
+            nxt = (w[i + 1]["sounds"], alt[i + 1]) if i + 1 in alt and w[i + 1]["ref"][1] == w[i]["ref"][1] else None
+            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule_of(w[i]["sounds"], alt[i], w[i]["rules"], nxt)]
     return {
         "version": "hafs-forms-v1",
         "source": "KFGQPC Warsh and Hafs texts through the riwayat phonemizer: draft (tools/hafs_forms.py)",
+        "rules": RULES,
         "words": words,
     }
 

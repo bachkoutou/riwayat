@@ -17,16 +17,16 @@ class HafsForms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
-                        INVENTORY, surahs=[1, 2, 6, 37, 91])
+                        INVENTORY, surahs=[1, 2, 6, 7, 37, 91])
         cls.words = cls.out["words"]
 
     def test_a_word_of_another_letter(self):
         # 91:15 فَلَا (Hafs وَلَا), with the word after it on both sides.
-        self.assertEqual(self.words["91:15:1"], ["فaلAيaخAفu", "وaلAيaخAفu", "فaلA", "وaلA"])
+        self.assertEqual(self.words["91:15:1"][:4], ["فaلAيaخAفu", "وaلAيaخAفu", "فaلA", "وaلA"])
 
     def test_a_madd_in_the_fatiha_numbered_as_the_engine_reads_it(self):
         # Warsh 1:3 is 1:4 for the engine (the basmala is its 1:1).
-        warsh, hafs, _, _ = self.words["1:4:1"]
+        warsh, hafs = self.words["1:4:1"][:2]
         self.assertEqual((warsh, hafs), ("مaلiكiيaومi", "مAلiكiيaومi"))
 
     def test_a_word_read_alike_is_not_listed(self):
@@ -38,16 +38,26 @@ class HafsForms(unittest.TestCase):
 
     def test_the_hamza_kept_in_hafs(self):
         # 2:3 يُومِنُونَ (Hafs يُؤْمِنُونَ).
-        warsh, hafs, _, _ = next(v for k, v in self.words.items() if k.startswith("2:3:") and "يUمiنUن" in v[0])
+        warsh, hafs = next(v[:2] for k, v in self.words.items() if k.startswith("2:3:") and "يUمiنUن" in v[0])
         self.assertIn("يuءمiنUن", hafs)
 
     def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
         # 37:56 لَتُرْدِينِ: Warsh's ya is said only going on into the next ayah; stopping, it reads as Hafs.
         self.assertNotIn("37:56:5", self.words)
 
+    def test_each_word_says_which_rule_makes_the_difference(self):
+        rule = {k: v[4] for k, v in self.words.items()}
+        self.assertEqual(rule["91:15:1"], "farsh")  # فَلَا / وَلَا
+        self.assertEqual(rule["1:4:1"], "farsh")  # مَلِكِ / مَالِكِ
+        self.assertEqual(rule["2:2:2"], "ibdal")  # يُومِنُونَ / يُؤْمِنُونَ
+        self.assertEqual(rule["2:3:10"], "naql")  # وَبِالَاخِرَةِ / وَبِٱلْأٓخِرَةِ
+        self.assertEqual(rule["2:5:5"], "silat-mim")  # عَلَيْهِمُۥٓ ءَآنذَرْتَهُمْ
+        self.assertEqual(self.out["rules"]["naql"], "النقل")
+
     def test_the_shape(self):
         self.assertEqual(self.out["version"], "hafs-forms-v1")
-        for k, (w, h, word_w, word_h) in self.words.items():
+        for k, (w, h, word_w, word_h, rule) in self.words.items():
+            self.assertIn(rule, self.out["rules"])
             self.assertIn(word_w, w)
             self.assertIn(word_h, h)
             self.assertRegex(k, r"^\d+:\d+:\d+$")
