@@ -1,0 +1,53 @@
+"""The Hafs forms for Tilawati v2: for each Warsh word read differently in Hafs, the sounds around it read the Warsh
+way and the Hafs way, so the app can tell when a reciter read it as in Hafs (فَلَا يَخَافُ read وَلَا, مَلِكِ read
+مَالِكِ)."""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from hafs_forms import build  # noqa: E402
+
+KFGQPC = os.path.join(ROOT, "data", "raw", "kfgqpc")
+INVENTORY = os.path.join(ROOT, "inventory", "riwayat-warsh-v0.json")
+
+
+class HafsForms(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.out = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
+                        INVENTORY, surahs=[1, 2, 6, 91])
+        cls.words = cls.out["words"]
+
+    def test_a_word_of_another_letter(self):
+        # 91:15 فَلَا (Hafs وَلَا), with the word after it on both sides.
+        self.assertEqual(self.words["91:15:1"], ["فaلAيaخAفu", "وaلAيaخAفu"])
+
+    def test_a_madd_in_the_fatiha_numbered_as_the_engine_reads_it(self):
+        # Warsh 1:3 is 1:4 for the engine (the basmala is its 1:1).
+        warsh, hafs = self.words["1:4:1"]
+        self.assertEqual((warsh, hafs), ("مaلiكiيaومi", "مAلiكiيaومi"))
+
+    def test_a_word_read_alike_is_not_listed(self):
+        self.assertNotIn("1:4:2", self.words)
+
+    def test_a_difference_the_model_cannot_hear_is_not_listed(self):
+        # 6:20 أَئِنَّكُمْ: Warsh's eased hamza is heard as a hamza by today's model.
+        self.assertFalse(any(k.startswith("6:20:") and "ءaءiنaكuم" in w for k, (w, _) in self.words.items()))
+
+    def test_the_hamza_kept_in_hafs(self):
+        # 2:3 يُومِنُونَ (Hafs يُؤْمِنُونَ).
+        warsh, hafs = next(v for k, v in self.words.items() if k.startswith("2:3:") and "يUمiنUن" in v[0])
+        self.assertIn("يuءمiنUن", hafs)
+
+    def test_the_shape(self):
+        self.assertEqual(self.out["version"], "hafs-forms-v1")
+        for k, (w, h) in self.words.items():
+            self.assertRegex(k, r"^\d+:\d+:\d+$")
+            self.assertNotEqual(w, h)
+            self.assertNotIn("|", w + h)
+
+
+if __name__ == "__main__":
+    unittest.main()
