@@ -73,11 +73,13 @@ for (const c of cuts) {
   else {
     const session = tilawa.startMemorization({ surah: s, fromAyah: a, toAyah: a });
     const events = await run(session, clip);
-    const locked = events.filter((e) => e.type === "position" && e.state === "locked" && e.observed[0]);
-    const lastWord = Math.max(0, ...locked.filter((e) => e.observed[0].word.ayah === a).map((e) => e.observed[0].word.word));
+    // Locked, or undecided between look-alikes (2:46 begins as 2:39) with this ayah among them.
+    const here = (o) => o.word.surah === s && o.word.ayah === a;
+    const locked = events.filter((e) => e.type === "position" && (e.state === "locked" || e.state === "ambiguous") && e.observed.some(here));
+    const lastWord = Math.max(0, ...locked.flatMap((e) => e.observed.filter(here).map((o) => o.word.word)));
     if (!locked.length) why.push("the engine did not find it");
     else if (lastWord < words.get(c.ayah)) why.push(`stops at word ${lastWord} of ${words.get(c.ayah)}`);
-    if (locked.some((e) => e.observed[0].prefix === "basmala")) why.push("a basmala before it");
+    if (locked.some((e) => e.observed.some((o) => here(o) && o.prefix === "basmala"))) why.push("a basmala before it");
     const mistakes = session.mistakes();
     if (mistakes.length) why.push(`${mistakes.length} mistake(s): ${mistakes.map((m) => `${m.errorClass}@${m.location.word}`).join(" ")}`);
   }
