@@ -19,7 +19,9 @@ push_dataset() { # dir id
 }
 case "$WHAT" in
   data)
-    D=data/work/train/dataset
+    # The test reciters' audio stays here (they are scored on the Mac): hard links, no copy.
+    D="$STAGE/data"; rm -rf "$D"; mkdir -p "$D"
+    (cd data/work/train/dataset && find . -path ./audio/aljazaery -prune -o -type f ! -name dataset-metadata.json -print | cpio -pdl --quiet "../../../../$D")
     meta "$D" riwayat-warsh-data "riwayat-warsh-data"
     push_dataset "$D" riwayat-warsh-data ;;
   code)
