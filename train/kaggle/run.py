@@ -1,5 +1,7 @@
 """Kaggle entry: the fine-tuning of train/finetune.py on Kaggle's GPU, resuming from the last session's checkpoint.
 
+Uses every GPU the session has (Kaggle gives two T4s): one process each, by torchrun.
+
 Inputs (private Kaggle datasets, uploaded by push.sh): riwayat-warsh-data (manifest.jsonl, audio/) and
 riwayat-warsh-code (train/*.py, train/vendor/, tilawa-v2-full-rebuilt.pt). When this notebook's previous version is
 attached too, its out/last.pt is where training resumes. Output: /kaggle/working/out (last.pt, best.pt, log.jsonl).
@@ -39,9 +41,14 @@ if previous and not os.path.exists(os.path.join(OUT, "last.pt")):
         if os.path.exists(src):
             shutil.copy(src, OUT)
     print("resuming from", previous[0], flush=True)
-args = [sys.executable, os.path.join(code, "finetune.py"), "--data", data, "--init", init, "--out", OUT,
+import torch  # noqa: E402
+
+gpus = torch.cuda.device_count()
+launch = [sys.executable, "-m", "torch.distributed.run", "--nproc_per_node", str(gpus)] if gpus > 1 else [sys.executable]
+workers = str(max(1, (os.cpu_count() or 4) // max(1, gpus)))  # Kaggle: 4 CPUs, shared by the GPUs' processes
+args = [*launch, os.path.join(code, "finetune.py"), "--data", data, "--init", init, "--out", OUT,
         "--batch-seconds", os.environ.get("BATCH_SECONDS", "120"), "--epochs", os.environ.get("EPOCHS", "5"),
-        "--hours-limit", "11", "--workers", "3"]
+        "--hours-limit", "11", "--workers", workers]
 if os.environ.get("MAX_STEPS"):  # a short trial (push.sh smoke): how fast, and does it run at all
     args += ["--max-steps", os.environ["MAX_STEPS"], "--dev-clips", os.environ.get("DEV_CLIPS", "50")]
 subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"])

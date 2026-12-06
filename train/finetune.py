@@ -5,6 +5,8 @@ rebuilt from Tilawa's phone model (train/rebuild_float.py). Runs on Kaggle's GPU
 - Loss: the main CTC head, plus 0.3 × the early CTC head (Tilawa's own weights), plus a pull toward the original
   model's helper heads (timing, gem, boundary, confidence: the engine uses them, and we have no targets for them), so
   they do not drift while the sounds are learnt.
+- Several GPUs: started by torchrun (train/kaggle/run.py does, on Kaggle's two T4s), one process each; their gradients
+  are averaged every step, process 0 alone checks dev, logs and saves. Tried on the Mac with two CPU processes.
 - Saves `last.pt` every --save-minutes and at each epoch's end, and `best.pt` (lowest dev PER); resumes from `last.pt`
   (a Kaggle session stops after 12 h).
 - Each dev check prints the PER (share of sounds read wrong, greedy CTC) on the dev clips; the first is the start
@@ -147,8 +149,6 @@ def dev_per(model, data, idx, device, args, limit=None):
         refs += len(t)
     model.train()
     return errs / max(1, refs)
-
-
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--data", required=True)
@@ -174,16 +174,39 @@ def main():
     args = p.parse_args()
     started = time.time()
     os.makedirs(args.out, exist_ok=True)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    rng = random.Random(args.seed)
+
+    # Several GPUs (started by torchrun): one process each, every step each reads its own batch, and their gradients
+    # are averaged. Process 0 alone checks dev, writes the log and saves.
+    world = int(os.environ.get("WORLD_SIZE", "1"))
+    rank = int(os.environ.get("RANK", "0"))
+    if world > 1:
+        import torch.distributed as dist
+
+        local = int(os.environ["LOCAL_RANK"])
+        if torch.cuda.is_available():
+            torch.cuda.set_device(local)
+        dist.init_process_group("nccl" if torch.cuda.is_available() else "gloo")
+    device = f"cuda:{torch.cuda.current_device()}" if torch.cuda.is_available() else "cpu"
+    cuda = device.startswith("cuda")
+    lead = rank == 0
     torch.manual_seed(args.seed)
-    log = open(os.path.join(args.out, "log.jsonl"), "a")
+    log = open(os.path.join(args.out, "log.jsonl"), "a") if lead else None
 
     def note(**kv):
+        if not lead:
+            return
         kv["t"] = round(time.time() - started)
         print(json.dumps(kv), flush=True)
         log.write(json.dumps(kv) + "\n")
         log.flush()
+
+    def agree(flag):
+        """True if any process says so (all stop together, or none)."""
+        if world == 1:
+            return flag
+        t = torch.tensor([1.0 if flag else 0.0], device=device)
+        dist.all_reduce(t, op=dist.ReduceOp.MAX)
+        return bool(t.item())
 
     rows = [json.loads(l) for l in open(os.path.join(args.data, "manifest.jsonl"), encoding="utf-8")]
     keep = set(args.reciters.split(",")) if args.reciters else None
@@ -192,7 +215,8 @@ def main():
     train = [i for i, r in enumerate(rows) if r["split"] == "train"]
     dev = [i for i, r in enumerate(rows) if r["split"] == "dev"]
     random.Random(1).shuffle(dev)
-    note(event="data", train=len(train), train_hours=round(sum(rows[i]["seconds"] for i in train) / 3600, 2), dev=len(dev), device=device)
+    note(event="data", train=len(train), train_hours=round(sum(rows[i]["seconds"] for i in train) / 3600, 2), dev=len(dev),
+         device=device, gpus=world)
 
     model, teacher = build_model().to(device), build_model().to(device)
     init = torch.load(args.init, map_location="cpu")["model"]
@@ -206,10 +230,10 @@ def main():
     params = [q for q in model.parameters() if q.requires_grad]
     opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=1e-4)
     sub = [rows[i] for i in train]
-    steps_per_epoch = len(batches(sub, args.batch_seconds, random.Random(0)))
+    steps_per_epoch = len(batches(sub, args.batch_seconds, random.Random(0))) // world
     total = args.max_steps or int(steps_per_epoch * args.epochs)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / args.warmup) * max(0.05, 0.5 * (1 + math.cos(math.pi * min(1.0, s / max(1, total))))))
-    scaler = torch.cuda.amp.GradScaler(enabled=device == "cuda")
+    scaler = torch.cuda.amp.GradScaler(enabled=cuda)
     state = {"step": 0, "epoch": 0, "best": None, "batch_in_epoch": 0}
     last = os.path.join(args.out, "last.pt")
     if os.path.exists(last):
@@ -219,26 +243,34 @@ def main():
         sched.load_state_dict(ck["sched"])
         state = ck["state"]
         note(event="resumed", **state)
-    else:
+    elif lead:
         state["best"] = dev_per(model, data, dev, device, args, args.dev_clips)
         note(event="dev", step=0, per=state["best"], note="the start model")
+    net = model
+    if world > 1:
+        # bypass_scale is unused in the forward pass: tell DDP not to wait for its gradient.
+        net = torch.nn.parallel.DistributedDataParallel(model, device_ids=[local] if cuda else None, find_unused_parameters=True)
+        dist.barrier()
 
     def save(path):
-        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "state": state, "args": vars(args)}, path + ".tmp")
-        os.replace(path + ".tmp", path)
+        if lead:
+            torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "state": state, "args": vars(args)}, path + ".tmp")
+            os.replace(path + ".tmp", path)
 
     model.train()
     saved_at = time.time()
     while state["step"] < total:
         plan = batches(sub, args.batch_seconds, random.Random(args.seed * 1000 + state["epoch"]))
-        plan = [[train[i] for i in b] for b in plan[state["batch_in_epoch"]:]]
-        loader = torch.utils.data.DataLoader(Batches(data, plan, args.seed * 100000 + state["step"]), batch_size=None,
+        plan = plan[: len(plan) // world * world][state["batch_in_epoch"]:]  # batch_in_epoch counts every process's
+        plan = [[train[i] for i in b] for b in plan[rank::world]]
+        loader = torch.utils.data.DataLoader(Batches(data, plan, args.seed * 100000 + state["step"] * world + rank), batch_size=None,
                                              num_workers=args.workers, persistent_workers=False, prefetch_factor=4 if args.workers else None)
         batches_iter = iter(loader)
+        stop = False
         for x, lens, flat, tlens, _ in batches_iter:
             x, lens = x.to(device), lens.to(device)
-            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=device == "cuda"):
-                out = model(x, lens, chunk_size=args.chunk, left_context_frames=args.left)
+            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=cuda):
+                out = net(x, lens, chunk_size=args.chunk, left_context_frames=args.left)
                 with torch.no_grad():
                     ref = teacher(x, lens, chunk_size=args.chunk, left_context_frames=args.left)
             l40 = out["lengths_40ms"].long()
@@ -254,33 +286,42 @@ def main():
             scaler.update()
             sched.step()
             state["step"] += 1
-            state["batch_in_epoch"] += 1
+            state["batch_in_epoch"] += world
             if state["step"] % 50 == 0 or args.max_steps:
                 note(event="train", step=state["step"], of=total, epoch=state["epoch"], ctc=round(loss_ctc.item(), 4),
                      inter1=round(loss_inter.item(), 4), aux=round(loss_aux.item(), 5), lr=sched.get_last_lr()[0])
             if state["step"] % args.dev_every == 0 or state["step"] == total:
-                per = dev_per(model, data, dev, device, args, args.dev_clips)
-                note(event="dev", step=state["step"], per=per)
-                if per < state["best"]:
-                    state["best"] = per
-                    save(os.path.join(args.out, "best.pt"))
-            if time.time() - saved_at > args.save_minutes * 60:
+                if lead:
+                    per = dev_per(model, data, dev, device, args, args.dev_clips)
+                    note(event="dev", step=state["step"], per=per)
+                    if per < state["best"]:
+                        state["best"] = per
+                        save(os.path.join(args.out, "best.pt"))
+                if world > 1:
+                    dist.barrier()
+            if agree(time.time() - saved_at > args.save_minutes * 60):
                 save(last)
                 saved_at = time.time()
-            if state["step"] >= total or time.time() - started > args.hours_limit * 3600:
+            stop = agree(state["step"] >= total or time.time() - started > args.hours_limit * 3600)
+            if stop:
                 break
-        else:
+        if not stop:
             state["epoch"] += 1
             state["batch_in_epoch"] = 0
         if hasattr(batches_iter, "_shutdown_workers"):
             batches_iter._shutdown_workers()  # stopping mid-epoch: let the workers go, or the run never exits
         del batches_iter, loader
         save(last)
-        if time.time() - started > args.hours_limit * 3600:
+        if agree(time.time() - started > args.hours_limit * 3600):
             note(event="paused", reason="hours limit; run again to resume", **state)
-            return
-    note(event="done", **state)
-    log.close()
+            break
+    else:
+        note(event="done", **state)
+    if world > 1:
+        dist.barrier()
+        dist.destroy_process_group()
+    if log:
+        log.close()
 
 
 if __name__ == "__main__":
