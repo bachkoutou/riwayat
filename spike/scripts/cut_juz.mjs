@@ -6,7 +6,8 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createTilawa, readWav } from "@tilawa/core/node";
-import { boundaries, cleanLocks, pauses, readTrace, trimEdges } from "./cut-lib.mjs";
+import { boundaries, cleanLocks, pauses, trimEdges } from "./cut-lib.mjs";
+import { checkAyah, checkColumns, run as runAt } from "./check-clip.mjs";
 
 const [modelDir, wav, refPath, mushafPath, juz, outDir] = process.argv.slice(2);
 const reference = JSON.parse(await readFile(refPath, "utf8"));
@@ -17,14 +18,7 @@ const tilawa = await createTilawa({ modelDir, reference });
 const { samples, sampleRate } = await readWav(wav);
 const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
 
-/** Runs audio through a session; returns its events. */
-async function run(session, audio) {
-  const events = [];
-  session.subscribe((e) => events.push(e));
-  for (let i = 0; i < audio.length; i += 4800) await session.pushAudio(audio.subarray(i, i + 4800), sampleRate);
-  await session.end();
-  return events;
-}
+const run = (session, audio) => runAt(session, audio, sampleRate);
 
 // 1. Follow the whole recording.
 log("following", wav, `${(samples.length / sampleRate / 60).toFixed(1)} min`);
@@ -69,39 +63,14 @@ for (const c of cuts) {
   const file = `${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.wav`;
   await writeFile(path.join(outDir, file), wavBytes(clip, sampleRate));
   const why = [];
-  let trace = null;
   if (c.inferred) why.push("not followed: cut from the pauses");
   // Words of another ayah heard well inside the clip: it spills over.
   const others = [...new Set(kept.filter((l) => l.t > c.start + 1.0 && l.t < c.end && key(l.s, l.a) !== c.ayah).map((l) => key(l.s, l.a)))];
   if (others.length) why.push(`words of ${others.join(" ")} inside`);
-  if (clip.length < 0.5 * sampleRate) why.push("too short");
-  else {
-    const session = tilawa.startMemorization({ surah: s, fromAyah: a, toAyah: a });
-    const events = await run(session, clip);
-    // Locked, or undecided between look-alikes (2:46 begins as 2:39) with this ayah among them.
-    const here = (o) => o.word.surah === s && o.word.ayah === a;
-    const locked = events.filter((e) => e.type === "position" && (e.state === "locked" || e.state === "ambiguous") && e.observed.some(here));
-    const lastWord = Math.max(0, ...locked.flatMap((e) => e.observed.filter(here).map((o) => o.word.word)));
-    // The word it is on, each time it changes.
-    const points = [];
-    for (const e of locked) {
-      const w = Math.max(...e.observed.filter(here).map((o) => o.word.word));
-      if (w !== points.at(-1)?.w) points.push({ t: e.timeMs / 1000, w });
-    }
-    if (points.length) trace = readTrace(points, words.get(c.ayah), clip.length / sampleRate);
-    if (!locked.length) why.push("the engine did not find it");
-    else if (lastWord < words.get(c.ayah)) why.push(`stops at word ${lastWord} of ${words.get(c.ayah)}`);
-    if (locked.some((e) => e.observed.some((o) => here(o) && o.prefix === "basmala"))) why.push("a basmala before it");
-    const mistakes = session.mistakes();
-    if (mistakes.length) why.push(`${mistakes.length} mistake(s): ${mistakes.map((m) => `${m.errorClass}@${m.location.word}`).join(" ")}`);
-  }
-  // Going back over words alone is good recitation, kept apart: its text is the words heard, not the ayah's.
-  const back = (trace?.reasons ?? []).filter((r) => r.startsWith("goes back"));
-  why.push(...(trace?.reasons ?? []).filter((r) => !back.includes(r)));
-  const status = why.length ? "check" : back.length ? "repeat" : "ok";
-  why.push(...back);
+  const r = await checkAyah(tilawa, clip, sampleRate, s, a, words.get(c.ayah), why);
+  const status = r.status;
   if (status === "ok") ok++;
-  rows.push([c.ayah, c.start.toFixed(2), c.end.toFixed(2), ((to - from) / sampleRate).toFixed(2), status, why.join("; "), trace?.first ?? "", trace?.gap ?? "", trace?.tail ?? "", trace?.heard ?? ""].join("\t"));
+  rows.push([c.ayah, c.start.toFixed(2), c.end.toFixed(2), ((to - from) / sampleRate).toFixed(2), ...checkColumns(r)].join("\t"));
 }
 await writeFile(path.join(outDir, "manifest.tsv"), rows.join("\n") + "\n");
 log(`done: ${ok} ok of ${cuts.length}; ${outDir}/manifest.tsv`);
