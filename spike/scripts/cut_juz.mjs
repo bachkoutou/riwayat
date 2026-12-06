@@ -1,0 +1,99 @@
+// Cuts a long Warsh recitation (a juz') into ayahs, then checks each cut ayah with the engine
+// (docs/plans/2026-12-05-cut-per-ayah.md). Local only.
+// Usage: node scripts/cut_juz.mjs MODEL_DIR WAV REFERENCE_JSON MUSHAF_JSON JUZ OUT_DIR
+// (MUSHAF_JSON: out/tilawati-warsh/mushaf.json, whose `juz` gives each juz's first ayah in the reference's order.)
+// Writes OUT_DIR/SSSAAA.wav (16 kHz mono) and OUT_DIR/manifest.tsv.
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createTilawa, readWav } from "@tilawa/core/node";
+import { boundaries, cleanLocks, pauses } from "./cut-lib.mjs";
+
+const [modelDir, wav, refPath, mushafPath, juz, outDir] = process.argv.slice(2);
+const reference = JSON.parse(await readFile(refPath, "utf8"));
+const key = (s, a) => `${s}:${a}`;
+const index = new Map(reference.ayahs.map((x, i) => [key(x.s, x.a), i]));
+const words = new Map(reference.ayahs.map((x) => [key(x.s, x.a), x.w.length]));
+const tilawa = await createTilawa({ modelDir, reference });
+const { samples, sampleRate } = await readWav(wav);
+const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
+
+/** Runs audio through a session; returns its events. */
+async function run(session, audio) {
+  const events = [];
+  session.subscribe((e) => events.push(e));
+  for (let i = 0; i < audio.length; i += 4800) await session.pushAudio(audio.subarray(i, i + 4800), sampleRate);
+  await session.end();
+  return events;
+}
+
+// 1. Follow the whole recording.
+log("following", wav, `${(samples.length / sampleRate / 60).toFixed(1)} min`);
+const locks = [];
+for (const e of await run(tilawa.startFreeRecitation(), samples)) {
+  if (e.type !== "position" || e.state !== "locked" || !e.observed[0]) continue;
+  const w = e.observed[0].word, prev = locks.at(-1);
+  if (prev && prev.s === w.surah && prev.a === w.ayah && prev.w === w.word) continue;
+  locks.push({ t: e.timeMs / 1000, s: w.surah, a: w.ayah, w: w.word });
+}
+const kept = cleanLocks(locks, (s, a) => index.get(key(s, a)));
+log(`locks: ${locks.length}, kept in order: ${kept.length}`);
+
+// 2. The juz's ayahs, and when each was seen.
+const starts = JSON.parse(await readFile(mushafPath, "utf8")).juz;
+const ayahs = reference.ayahs.slice(starts[juz - 1], starts[juz] ?? reference.ayahs.length).map((x) => key(x.s, x.a));
+const inJuz = new Set(ayahs);
+const seen = new Map();
+for (const l of kept) {
+  const k = key(l.s, l.a), s = seen.get(k);
+  if (!inJuz.has(k)) continue;
+  if (s) s.last = l.t; else seen.set(k, { first: l.t, last: l.t });
+}
+
+// 3. The cuts.
+const ps = pauses(samples, sampleRate);
+const cuts = boundaries(ayahs, seen, ps, { start: 0, end: samples.length / sampleRate });
+log(`ayahs ${ayahs[0]} to ${ayahs.at(-1)}: ${ayahs.length}, seen ${seen.size}, pauses ${ps.length}`);
+
+// 4. Write each ayah, and check it alone.
+await mkdir(outDir, { recursive: true });
+const rows = [["ayah", "start", "end", "seconds", "status", "reason"].join("\t")];
+let ok = 0;
+for (const c of cuts) {
+  const [s, a] = c.ayah.split(":").map(Number);
+  const from = Math.max(0, Math.round((c.start - 0.1) * sampleRate)), to = Math.min(samples.length, Math.round((c.end + 0.15) * sampleRate));
+  const clip = samples.subarray(from, to);
+  const file = `${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.wav`;
+  await writeFile(path.join(outDir, file), wavBytes(clip, sampleRate));
+  const why = [];
+  if (c.inferred) why.push("not followed: cut from the pauses");
+  // Words of another ayah heard well inside the clip: it spills over.
+  const others = [...new Set(kept.filter((l) => l.t > c.start + 1.0 && l.t < c.end && key(l.s, l.a) !== c.ayah).map((l) => key(l.s, l.a)))];
+  if (others.length) why.push(`words of ${others.join(" ")} inside`);
+  if (clip.length < 0.5 * sampleRate) why.push("too short");
+  else {
+    const session = tilawa.startMemorization({ surah: s, fromAyah: a, toAyah: a });
+    const events = await run(session, clip);
+    const locked = events.filter((e) => e.type === "position" && e.state === "locked" && e.observed[0]);
+    const lastWord = Math.max(0, ...locked.filter((e) => e.observed[0].word.ayah === a).map((e) => e.observed[0].word.word));
+    if (!locked.length) why.push("the engine did not find it");
+    else if (lastWord < words.get(c.ayah)) why.push(`stops at word ${lastWord} of ${words.get(c.ayah)}`);
+    if (locked.some((e) => e.observed[0].prefix === "basmala")) why.push("a basmala before it");
+    const mistakes = session.mistakes();
+    if (mistakes.length) why.push(`${mistakes.length} mistake(s): ${mistakes.map((m) => `${m.errorClass}@${m.location.word}`).join(" ")}`);
+  }
+  if (!why.length) ok++;
+  rows.push([c.ayah, c.start.toFixed(2), c.end.toFixed(2), ((to - from) / sampleRate).toFixed(2), why.length ? "check" : "ok", why.join("; ")].join("\t"));
+}
+await writeFile(path.join(outDir, "manifest.tsv"), rows.join("\n") + "\n");
+log(`done: ${ok} ok of ${cuts.length}; ${outDir}/manifest.tsv`);
+await tilawa.dispose();
+
+/** 16-bit PCM mono WAV. */
+function wavBytes(x, rate) {
+  const b = Buffer.alloc(44 + x.length * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(x.length * 2, 40);
+  for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767))), 44 + i * 2);
+  return b;
+}
