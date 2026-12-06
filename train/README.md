@@ -33,10 +33,11 @@ Tilawa's own file.
 
 ## On Kaggle
 
-The user's Kaggle key goes in `~/.kaggle/kaggle.json` (placed by the user). Then, from the repo root:
+The user's Kaggle token goes in `~/.kaggle/access_token` (placed by the user). Then, from the repo root:
 
     sh train/kaggle/push.sh KAGGLE_USERNAME data   # the dataset, private (large upload, once)
     sh train/kaggle/push.sh KAGGLE_USERNAME code   # code + rebuilt weights, private
+    sh train/kaggle/push.sh KAGGLE_USERNAME smoke  # a 300-step trial on 400 clips: does it run, how fast
     sh train/kaggle/push.sh KAGGLE_USERNAME run    # a training session on the GPU (≤ 11 h); again to resume
 
 `train/kaggle/run.py` is the notebook: it finds the two datasets, resumes from the previous session's `out/last.pt`

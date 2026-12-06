@@ -42,5 +42,8 @@ if previous and not os.path.exists(os.path.join(OUT, "last.pt")):
 args = [sys.executable, os.path.join(code, "finetune.py"), "--data", data, "--init", init, "--out", OUT,
         "--batch-seconds", os.environ.get("BATCH_SECONDS", "120"), "--epochs", os.environ.get("EPOCHS", "5"),
         "--hours-limit", "11", "--workers", "3"]
+if os.environ.get("MAX_STEPS"):  # a short trial (push.sh smoke): how fast, and does it run at all
+    args += ["--max-steps", os.environ["MAX_STEPS"], "--dev-clips", os.environ.get("DEV_CLIPS", "50")]
+subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"])
 print(" ".join(args), flush=True)
 subprocess.run(args, check=True)

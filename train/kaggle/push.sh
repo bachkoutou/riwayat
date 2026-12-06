@@ -1,9 +1,11 @@
 #!/bin/sh
 # Uploads the training data and code to Kaggle as private datasets, and pushes the training notebook.
-# Needs the user's Kaggle key in ~/.kaggle/kaggle.json (placed by the user). Usage (from the repo root):
+# Needs the user's Kaggle token in ~/.kaggle/access_token (placed by the user). Usage (from the repo root):
 #   sh train/kaggle/push.sh KAGGLE_USERNAME data       first time, or when the data changed (large upload)
 #   sh train/kaggle/push.sh KAGGLE_USERNAME code       first time, or when the code changed
 #   sh train/kaggle/push.sh KAGGLE_USERNAME run        starts (or resumes) a training session on Kaggle's GPU
+#   sh train/kaggle/push.sh KAGGLE_USERNAME smoke      a 300-step trial on ~400 clips (its own small dataset and
+#                                                      notebook): checks Kaggle runs it, and measures the speed
 set -eu
 USER="$1"; WHAT="$2"
 K=.venv-train/bin/kaggle
@@ -26,16 +28,25 @@ case "$WHAT" in
     cp data/work/train/tilawa-v2-full-rebuilt.pt "$STAGE/code/"
     meta "$STAGE/code" riwayat-warsh-code "riwayat-warsh-code"
     push_dataset "$STAGE/code" riwayat-warsh-code ;;
-  run)
+  run|smoke)
+    NAME=riwayat-warsh-finetune; DATA=riwayat-warsh-data
     rm -rf "$STAGE/kernel"; mkdir -p "$STAGE/kernel"
-    cp train/kaggle/run.py "$STAGE/kernel/"
+    if [ "$WHAT" = smoke ]; then
+      NAME=riwayat-warsh-trial; DATA=riwayat-warsh-smoke
+      rm -rf "$STAGE/smoke"; mkdir -p "$STAGE/smoke"
+      python3 -I train/kaggle/smoke_subset.py data/work/train/dataset "$STAGE/smoke" 400
+      meta "$STAGE/smoke" riwayat-warsh-smoke "riwayat-warsh-smoke"
+      push_dataset "$STAGE/smoke" riwayat-warsh-smoke
+      printf 'import os\nos.environ["MAX_STEPS"] = "300"\n' > "$STAGE/kernel/run.py"
+    fi
+    cat train/kaggle/run.py >> "$STAGE/kernel/run.py"
     PREV=""
-    if $K kernels status "$USER/riwayat-warsh-finetune" >/dev/null 2>&1; then PREV="\"$USER/riwayat-warsh-finetune\""; fi
+    if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""; fi
     cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
-{"id": "$USER/riwayat-warsh-finetune", "title": "riwayat-warsh-finetune", "code_file": "run.py", "language": "python",
- "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false,
- "dataset_sources": ["$USER/riwayat-warsh-data", "$USER/riwayat-warsh-code"], "kernel_sources": [$PREV]}
+{"id": "$USER/$NAME", "title": "$NAME", "code_file": "run.py", "language": "python",
+ "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "machine_shape": "NvidiaTeslaT4",
+ "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"], "kernel_sources": [$PREV]}
 JSON
     $K kernels push -p "$STAGE/kernel" ;;
-  *) echo "usage: push.sh USER data|code|run" >&2; exit 2 ;;
+  *) echo "usage: push.sh USER data|code|run|smoke" >&2; exit 2 ;;
 esac
