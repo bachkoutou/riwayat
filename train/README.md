@@ -30,3 +30,15 @@ differ; 99.6% of frames give the same best sound, the rest is int8 rounding). Te
 `train/vendor/tilawa/` holds Tilawa's model code (see its SOURCE.md), so `finetune.py` needs nothing else.
 The export was checked 2026-12-06 with the rebuilt (untrained) weights: the engine gives the same verdicts as with
 Tilawa's own file.
+
+## On Kaggle
+
+The user's Kaggle key goes in `~/.kaggle/kaggle.json` (placed by the user). Then, from the repo root:
+
+    sh train/kaggle/push.sh KAGGLE_USERNAME data   # the dataset, private (large upload, once)
+    sh train/kaggle/push.sh KAGGLE_USERNAME code   # code + rebuilt weights, private
+    sh train/kaggle/push.sh KAGGLE_USERNAME run    # a training session on the GPU (≤ 11 h); again to resume
+
+`train/kaggle/run.py` is the notebook: it finds the two datasets, resumes from the previous session's `out/last.pt`
+when attached, and writes `/kaggle/working/out/` (`last.pt`, `best.pt`, `log.jsonl`). Practice run on the Mac
+(2026-12-06): 3 steps, then resumed to 5, exported and run in the engine.

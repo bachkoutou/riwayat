@@ -92,6 +92,20 @@ def batches(rows, max_seconds, rng):
     return out
 
 
+class Batches(torch.utils.data.Dataset):
+    """The epoch's planned batches, read and turned into features by background workers."""
+
+    def __init__(self, data, plan, seed):
+        self.data, self.plan, self.seed = data, plan, seed
+
+    def __len__(self):
+        return len(self.plan)
+
+    def __getitem__(self, k):
+        rng = random.Random(self.seed + k)
+        return collate([self.data.item(i, rng) for i in self.plan[k]])
+
+
 def collate(items):
     feats = [f for f, _ in items]
     lens = torch.tensor([len(f) for f in feats])
@@ -156,6 +170,7 @@ def main():
     p.add_argument("--hours-limit", type=float, default=11.0, help="stop cleanly before Kaggle's 12 h")
     p.add_argument("--reciters", default="", help="only these, comma-separated (default: all train reciters)")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--workers", type=int, default=3)
     args = p.parse_args()
     started = time.time()
     os.makedirs(args.out, exist_ok=True)
@@ -216,9 +231,11 @@ def main():
     saved_at = time.time()
     while state["step"] < total:
         plan = batches(sub, args.batch_seconds, random.Random(args.seed * 1000 + state["epoch"]))
-        for b in plan[state["batch_in_epoch"]:]:
-            items = [data.item(train[i], rng) for i in b]
-            x, lens, flat, tlens, _ = collate(items)
+        plan = [[train[i] for i in b] for b in plan[state["batch_in_epoch"]:]]
+        loader = torch.utils.data.DataLoader(Batches(data, plan, args.seed * 100000 + state["step"]), batch_size=None,
+                                             num_workers=args.workers, persistent_workers=False, prefetch_factor=4 if args.workers else None)
+        batches_iter = iter(loader)
+        for x, lens, flat, tlens, _ in batches_iter:
             x, lens = x.to(device), lens.to(device)
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=device == "cuda"):
                 out = model(x, lens, chunk_size=args.chunk, left_context_frames=args.left)
@@ -255,12 +272,20 @@ def main():
         else:
             state["epoch"] += 1
             state["batch_in_epoch"] = 0
+        if hasattr(batches_iter, "_shutdown_workers"):
+            batches_iter._shutdown_workers()  # stopping mid-epoch: let the workers go, or the run never exits
+        del batches_iter, loader
         save(last)
         if time.time() - started > args.hours_limit * 3600:
             note(event="paused", reason="hours limit; run again to resume", **state)
             return
     note(event="done", **state)
+    log.close()
 
 
 if __name__ == "__main__":
     main()
+    # Everything is saved and closed. Data-loader workers stopped mid-epoch can keep the interpreter from exiting
+    # (seen on macOS): leave now.
+    sys.stdout.flush()
+    os._exit(0)
