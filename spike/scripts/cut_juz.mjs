@@ -1,6 +1,6 @@
 // Cuts a long Warsh recitation (a juz') into ayahs, then checks each cut ayah with the engine
 // (docs/plans/2026-12-05-cut-per-ayah.md). Local only.
-// Usage: node scripts/cut_juz.mjs MODEL_DIR WAV REFERENCE_JSON MUSHAF_JSON JUZ OUT_DIR
+// Usage: node scripts/cut_juz.mjs MODEL_DIR WAV REFERENCE_JSON MUSHAF_JSON JUZ OUT_DIR   (JUZ "s12": one surah)
 // (MUSHAF_JSON: out/tilawati-warsh/mushaf.json, whose `juz` gives each juz's first ayah in the reference's order.)
 // Writes OUT_DIR/SSSAAA.wav (16 kHz mono) and OUT_DIR/manifest.tsv.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -34,9 +34,13 @@ log(`locks: ${locks.length}, kept in order: ${kept.length}`);
 
 // 2. The juz's ayahs, and when each was seen. The recording's juz' may end a few ayahs off the mushaf's (his juz' 12
 // begins at 11:1, the mushaf's at 11:6): EDGE neighbours either side are kept when heard.
-const EDGE = 10;
+// A recording of one surah (JUZ given as "s12"): exactly that surah's ayahs, no neighbours.
+const surah = /^s(\d+)$/.exec(juz)?.[1];
+const EDGE = surah ? 0 : 10;
 const starts = JSON.parse(await readFile(mushafPath, "utf8")).juz;
-const from = starts[juz - 1], to = starts[juz] ?? reference.ayahs.length, lo = Math.max(0, from - EDGE);
+const first = (n) => { const i = reference.ayahs.findIndex((x) => x.s === n); return i < 0 ? reference.ayahs.length : i; };
+const from = surah ? first(+surah) : starts[juz - 1];
+const to = surah ? first(+surah + 1) : starts[juz] ?? reference.ayahs.length, lo = Math.max(0, from - EDGE);
 const wide = reference.ayahs.slice(lo, to + EDGE).map((x) => key(x.s, x.a));
 const inJuz = new Set(wide);
 const seen = new Map();
@@ -56,18 +60,28 @@ log(`ayahs ${ayahs[0]} to ${ayahs.at(-1)}: ${ayahs.length}, seen ${seen.size}, p
 await mkdir(outDir, { recursive: true });
 const rows = [["ayah", "start", "end", "seconds", "status", "reason", "first", "gap", "tail", "heard"].join("\t")];
 let ok = 0;
-for (const c of cuts) {
+for (const [n, c] of cuts.entries()) {
   const [s, a] = c.ayah.split(":").map(Number);
-  const from = Math.max(0, Math.round((c.start - 0.1) * sampleRate)), to = Math.min(samples.length, Math.round((c.end + 0.15) * sampleRate));
-  const clip = samples.subarray(from, to);
+  const cutAt = async (start) => {
+    const from = Math.max(0, Math.round((start - 0.1) * sampleRate)), to = Math.min(samples.length, Math.round((c.end + 0.15) * sampleRate));
+    const clip = samples.subarray(from, to);
+    const why = [];
+    if (c.inferred) why.push("not followed: cut from the pauses");
+    // Words of another ayah heard well inside the clip: it spills over.
+    const others = [...new Set(kept.filter((l) => l.t > start + 1.0 && l.t < c.end && key(l.s, l.a) !== c.ayah).map((l) => key(l.s, l.a)))];
+    if (others.length) why.push(`words of ${others.join(" ")} inside`);
+    return { clip, from, to, r: await checkAyah(tilawa, clip, sampleRate, s, a, words.get(c.ayah), why) };
+  };
+  let cut = await cutAt(c.start);
+  // A surah's recording opens with the isti'adha and the basmala: its first ayah starts where its first word is heard.
+  const late = Number(cut.r.trace?.first);
+  if (surah && n === 0 && late > 2) {
+    const again = await cutAt(c.start + late - 0.6);
+    if (again.r.status !== "check") [cut, c.start] = [again, c.start + late - 0.6];
+  }
+  const { clip, from, to, r } = cut;
   const file = `${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.wav`;
   await writeFile(path.join(outDir, file), wavBytes(clip, sampleRate));
-  const why = [];
-  if (c.inferred) why.push("not followed: cut from the pauses");
-  // Words of another ayah heard well inside the clip: it spills over.
-  const others = [...new Set(kept.filter((l) => l.t > c.start + 1.0 && l.t < c.end && key(l.s, l.a) !== c.ayah).map((l) => key(l.s, l.a)))];
-  if (others.length) why.push(`words of ${others.join(" ")} inside`);
-  const r = await checkAyah(tilawa, clip, sampleRate, s, a, words.get(c.ayah), why);
   const status = r.status;
   if (status === "ok") ok++;
   rows.push([c.ayah, c.start.toFixed(2), c.end.toFixed(2), ((to - from) / sampleRate).toFixed(2), ...checkColumns(r)].join("\t"));
