@@ -51,7 +51,7 @@ def rule_of(ws: str, hs: str, rules: list, next_pair=None) -> str:
     sw, sh = _skeleton(ws), _skeleton(hs)
     if "silat-mim" in rules and ws.endswith("U") and not hs.endswith("U"):
         return "silat-mim"
-    if ws.endswith("يa") and hs.endswith("I"):
+    if (ws.endswith("يa") and hs.endswith("I")) or (hs.endswith("يa") and ws.endswith("I")):
         return "ya-idafa"
     # The next word's hamza dropped and its vowel said on this word's last sound (قَدَ افْلَحَ, عَذَابٌ اَلِيمٌ), or the
     # whole of this word carried into the next (اَنْ said with the next word).

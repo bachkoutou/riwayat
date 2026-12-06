@@ -17,7 +17,7 @@ class HafsForms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
-                        INVENTORY, surahs=[1, 2, 6, 7, 37, 91])
+                        INVENTORY, surahs=[1, 2, 6, 7, 18, 37, 91])
         cls.words = cls.out["words"]
 
     def test_a_word_of_another_letter(self):
@@ -53,6 +53,7 @@ class HafsForms(unittest.TestCase):
         self.assertEqual(rule["2:3:10"], "naql")  # وَبِالَاخِرَةِ / وَبِٱلْأٓخِرَةِ
         self.assertEqual(rule["2:5:5"], "silat-mim")  # عَلَيْهِمُۥٓ ءَآنذَرْتَهُمْ
         self.assertEqual(self.out["rules"]["naql"], "النقل")
+        self.assertEqual(rule["18:71:7"], "ya-idafa")  # مَعِي / مَعِيَ: the ya opened in Hafs, not in Warsh
 
     def test_the_shape(self):
         self.assertEqual(self.out["version"], "hafs-forms-v1")
