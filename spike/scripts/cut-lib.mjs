@@ -121,13 +121,36 @@ export function readTrace(points, nWords, duration) {
     if (run && p.w > run.to) run.to = p.w;
     else if (!run || p.w < run.to) runs.push({ from: p.w, to: p.w, back: run?.to });
   });
+  const kept = cleanRuns(runs);
   const first = points[0]?.t ?? 0, tail = duration - (points.at(-1)?.t ?? 0);
   const reasons = [];
   if (first > LATE) reasons.push(`starts late: its first word at ${first.toFixed(1)} s`);
   if (gap > GAP) reasons.push(`${gap.toFixed(1)} s without its words`);
   if (tail > TAIL) reasons.push(`goes on ${tail.toFixed(1)} s after its last word`);
-  for (const r of runs.slice(1)) reasons.push(`goes back from word ${r.back} to ${r.from}`);
-  return { reasons, repeats: runs.length > 1, heard: runs.map((r) => `${r.from}-${r.to}`).join(","), first: round(first), gap: round(gap), tail: round(tail) };
+  for (const r of kept.slice(1)) reasons.push(`goes back from word ${r.back} to ${r.from}`);
+  return { reasons, repeats: kept.length > 1, heard: formatRuns(kept), first: round(first), gap: round(gap), tail: round(tail) };
+}
+
+/**
+ * The runs of words heard, without the engine's blips: a word heard once and left at once (it jumps ahead a moment,
+ * or back one word at the end) is not the reciter going back. What is left joins up where it reads on.
+ */
+function cleanRuns(runs) {
+  const solid = runs.length > 1 ? runs.filter((r) => r.from !== r.to) : runs;
+  const out = [];
+  for (const r of solid.length ? solid : runs.slice(0, 1)) {
+    const prev = out.at(-1);
+    if (prev && r.from > prev.to) prev.to = Math.max(prev.to, r.to);
+    else out.push({ ...r, back: prev?.to });
+  }
+  return out;
+}
+
+const formatRuns = (runs) => runs.map((r) => `${r.from}-${r.to}`).join(",");
+
+/** The same cleaning on a manifest's `heard` column ("22-22,2-12,8-23" → "2-12,8-23"). */
+export function cleanHeard(heard) {
+  return formatRuns(cleanRuns(heard.split(",").map((x) => { const [from, to] = x.split("-").map(Number); return { from, to }; })));
 }
 
 /**

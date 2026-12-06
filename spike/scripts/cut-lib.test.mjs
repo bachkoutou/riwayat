@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pauses, cleanLocks, boundaries, readTrace, trimEdges } from "./cut-lib.mjs";
+import { pauses, cleanLocks, boundaries, readTrace, trimEdges, cleanHeard } from "./cut-lib.mjs";
 
 const RATE = 16000;
 /** Sound and silence: [seconds, loud?] in turn. */
@@ -65,4 +65,14 @@ test("keeps an ayah's place in the reading when the recording's juz' ends elsewh
   const ayahs = ["a", "b", "c", "d", "e", "f"]; // the juz' is b..e; a and f are its neighbours
   assert.deepEqual(trimEdges(ayahs, new Set(["c", "d", "f"]), 1, 5), ["b", "c", "d", "e", "f"]);
   assert.deepEqual(trimEdges(ayahs, new Set(["a", "c"]), 1, 5), ["a", "b", "c", "d", "e"]);
+});
+
+test("a word heard once, then left (the engine jumping ahead a moment), is not the reciter going back", () => {
+  // He starts at word 3; the engine first jumps to word 6 for one moment.
+  const t = readTrace([{ t: 0.5, w: 6 }, { t: 1, w: 3 }, { t: 2, w: 4 }, { t: 3, w: 8 }], 8, 4);
+  assert.equal(t.repeats, false);
+  assert.equal(t.heard, "3-8");
+  assert.deepEqual(cleanHeard("22-22,2-12,8-23"), "2-12,8-23"); // the real go-back stays
+  assert.deepEqual(cleanHeard("1-4,3-3"), "1-4");
+  assert.deepEqual(cleanHeard("1-9,6-17"), "1-9,6-17");
 });
