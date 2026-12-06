@@ -17,7 +17,7 @@ class HafsForms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
-                        INVENTORY, surahs=[1, 2, 6, 91])
+                        INVENTORY, surahs=[1, 2, 6, 37, 91])
         cls.words = cls.out["words"]
 
     def test_a_word_of_another_letter(self):
@@ -40,6 +40,10 @@ class HafsForms(unittest.TestCase):
         # 2:3 يُومِنُونَ (Hafs يُؤْمِنُونَ).
         warsh, hafs = next(v for k, v in self.words.items() if k.startswith("2:3:") and "يUمiنUن" in v[0])
         self.assertIn("يuءمiنUن", hafs)
+
+    def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
+        # 37:56 لَتُرْدِينِ: Warsh's ya is said only going on into the next ayah; stopping, it reads as Hafs.
+        self.assertNotIn("37:56:5", self.words)
 
     def test_the_shape(self):
         self.assertEqual(self.out["version"], "hafs-forms-v1")

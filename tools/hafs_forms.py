@@ -8,7 +8,8 @@ Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JS
 How: each surah is read ayah by ayah in both texts (the same phonemizer, each text with its own rules); the words are
 lined up across the texts by their letters, as in tools/differences.py. Left out: words where an ayah starts or ends in
 one text and not the other (the stop and start forms differ, not the reading), and differences today's model can't hear
-(its sounds: each new sound of ours read as its nearest old one, as in the reference). Keys are the engine's numbering
+(its sounds: each new sound of ours read as its nearest old one, as in the reference), and at an ayah's end a vowel
+said only going on (Warsh's ya in لَتُرْدِينِ). Keys are the engine's numbering
 (al-Fatiha's ayahs move by one for the basmala, as in tools/build_reference.py --engine-basmala).
 """
 import difflib
@@ -21,6 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from differences import key  # noqa: E402
 from phonemizer.reference import ayah_entry  # noqa: E402
 from phonemizer.text import load_kfgqpc  # noqa: E402
+
+
+VOWELS = "aiuAIU"
 
 
 def surah_words(ayahs, s, mushaf, table):
@@ -53,8 +57,13 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None) -> dict:
                 continue
             for i, j in zip(range(i1, i2), range(j1, j2)):
                 a, b = w[i], h[j]
-                if a["sounds"] != b["sounds"] and a["first"] == b["first"] and a["last"] == b["last"]:
-                    alt[i] = b["sounds"]
+                if a["sounds"] == b["sounds"] or a["first"] != b["first"] or a["last"] != b["last"]:
+                    continue
+                # An ayah's last word: a vowel said only going on into the next ayah (Warsh's ya in لَتُرْدِينِ,
+                # وَعِيدِ) is not said at a stop, where the reciter mostly is.
+                if a["last"] and a["sounds"].rstrip(VOWELS) == b["sounds"].rstrip(VOWELS):
+                    continue
+                alt[i] = b["sounds"]
         for i in alt:
             span = [k for k in (i - 1, i, i + 1) if 0 <= k < len(w) and w[k]["ref"][1] == w[i]["ref"][1]]
             ws = "".join(w[k]["sounds"] for k in span)
