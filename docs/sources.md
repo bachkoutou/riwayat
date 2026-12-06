@@ -19,7 +19,7 @@ be checked before use (CLAUDE.md), and the reciters have the last word on any te
 
 | Source | What | Licence | Notes |
 |---|---|---|---|
-| EveryAyah (everyayah.com/recitations_ayat.html) | **Warsh, verse by verse**: Abdul Basit (128 kbps, 47 files missing), Ibrahim Al-Dosary (128 kbps), Yassin Al-Jazaery (64 kbps); ZIP per reciter | unknown | Verse by verse = already cut per ayah: the easiest audio to label. No Qalun there. |
+| EveryAyah (everyayah.com/recitations_ayat.html) | **Warsh, verse by verse**: Abdul Basit (128 kbps, 47 files missing), Ibrahim Al-Dosary (128 kbps), Yassin Al-Jazaery (64 kbps); ZIP per reciter | unknown. **The user's decision, 2026-12-06:** used for training (public audio). Downloaded the three `000_versebyverse.zip` (1.98, 2.19 and 0.67 GB) to `data/raw/everyayah-warsh/`, kept as mp3 | Verse by verse = already cut per ayah: the easiest audio to label. No Qalun there. |
 | MP3Quran (mp3quran.net/api/v3) | Free API; per riwayah: **Warsh 13 reciters** (Al-Hussary, Al-Qaria Yassen, Ibrahim Aldosari, Benkirane, …), **Qalun 11** (Al-Hussary, Al-Trabulsi, Addokali, …), more under other turuq (Warsh al-Azraq 2, al-Asbahani 1; Qalun Abi Nasheet 1) | unknown | Whole-surah files: they need cutting per ayah (alignment). The widest choice of reciters, especially for Qalun. |
 | QuranicAudio / QUL recitations | AbdulBaset [Warsh]; **Ali al-Huthaify [Qaloon]**, surah by surah (QUL publishes ayah timings for some recitations) | unknown | If QUL has timings for al-Huthaify's Qaloon, it's the first Qalun audio already cut per ayah. |
 | Internet Archive | Many Warsh/Qalun recordings and qiraat books | varies | Case by case. |
