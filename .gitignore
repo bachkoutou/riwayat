@@ -16,3 +16,4 @@ app/.env
 app/.npm-cache/
 app/.wrangler-home/
 data/work/
+.venv-train/

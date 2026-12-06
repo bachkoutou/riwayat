@@ -1,0 +1,22 @@
+# Training (step 4): fine-tuning Tilawa v2 for Warsh
+
+Tilawa publishes its v2 model only as an int8 phone file (weights CC BY 4.0). Training starts from float weights,
+rebuilt from that file here, on the Mac, free.
+
+## Setup (Intel Mac: PyTorch 2.2 is the last for it)
+
+    /usr/local/bin/python3.12 -m venv .venv-train
+    .venv-train/bin/pip install torch==2.2.2 torchaudio==2.2.2 "numpy<2" "scipy<1.14" "pyarrow<17" onnx==1.16.2 onnxruntime==1.19.2 soundfile
+
+Tilawa's model and export code (MIT; its Zipformer from k2-fsa icefall, Apache-2.0), read from github.com/yazinsai/tilawa
+at commit `68e87c1ab1dccea536faa596fa9675af7abb6935` (`tools/`: `v2_student_model.py`, `v2_teacher_model.py`, `student.py`,
+`v2_training_data.py`, `_icefall_zipformer/`; `modal/`: `v2_student_train.py`, `v2_student_export.py`), into
+`data/raw/tilawa-src/` (not in git).
+
+## Rebuild the float weights
+
+    .venv-train/bin/python -I train/rebuild_float.py data/raw/tilawa-src spike/models/model.onnx data/work/train/tilawa-v2-full-rebuilt.pt
+    .venv-train/bin/python -I train/check_rebuilt.py data/raw/tilawa-src data/work/train/tilawa-v2-full-rebuilt.pt spike/models/model.onnx CLIP.wav...
+
+Checked 2026-12-06 on five of Anoun's ayahs: the rebuilt model reads the same sounds as the phone model (0 of 285
+differ; 99.6% of frames give the same best sound, the rest is int8 rounding). Tests: `.venv-train/bin/python -I tests/test_rebuild_float.py`.
