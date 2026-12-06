@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pauses, cleanLocks, boundaries } from "./cut-lib.mjs";
+import { pauses, cleanLocks, boundaries, readTrace, trimEdges } from "./cut-lib.mjs";
 
 const RATE = 16000;
 /** Sound and silence: [seconds, loud?] in turn. */
@@ -45,4 +45,24 @@ test("ends an ayah at the first long pause after it, starts the next after the l
     ["3", 7.6, 12.5, false], // its own start comes from its locks
     ["4", 14.4, 18, false],
   ]);
+});
+
+test("reads what the engine heard in one clip: late starts, long stretches without its words, a long tail, and the reciter going back", () => {
+  const ok = readTrace([{ t: 1, w: 1 }, { t: 2, w: 2 }, { t: 4, w: 3 }], 3, 5.5);
+  assert.deepEqual(ok, { reasons: [], repeats: false, heard: "1-3", first: 1, gap: 2, tail: 1.5 });
+  // Another ayah's end before this one: its first word heard, then nothing for 30 s.
+  assert.deepEqual(readTrace([{ t: 1, w: 1 }, { t: 31, w: 2 }, { t: 32, w: 3 }], 3, 33).reasons, ["30.0 s without its words"]);
+  assert.deepEqual(readTrace([{ t: 9, w: 1 }, { t: 10, w: 2 }], 2, 11).reasons, ["starts late: its first word at 9.0 s"]);
+  assert.deepEqual(readTrace([{ t: 1, w: 1 }, { t: 2, w: 2 }], 2, 12).reasons, ["goes on 10.0 s after its last word"]);
+  // He stops at word 4, goes back to word 2, and carries on: fine recitation, but not the ayah's text alone.
+  const back = readTrace([{ t: 1, w: 1 }, { t: 2, w: 2 }, { t: 3, w: 4 }, { t: 5, w: 2 }, { t: 6, w: 3 }, { t: 7, w: 5 }], 5, 8);
+  assert.equal(back.heard, "1-4,2-5");
+  assert.equal(back.repeats, true);
+  assert.deepEqual(back.reasons, ["goes back from word 4 to 2"]);
+});
+
+test("keeps an ayah's place in the reading when the recording's juz' ends elsewhere: unseen ayahs beyond the juz' are left out", () => {
+  const ayahs = ["a", "b", "c", "d", "e", "f"]; // the juz' is b..e; a and f are its neighbours
+  assert.deepEqual(trimEdges(ayahs, new Set(["c", "d", "f"]), 1, 5), ["b", "c", "d", "e", "f"]);
+  assert.deepEqual(trimEdges(ayahs, new Set(["a", "c"]), 1, 5), ["a", "b", "c", "d", "e"]);
 });

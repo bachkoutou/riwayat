@@ -24,17 +24,36 @@ def read_manifests(work):
     return rows
 
 
+RANK = {"ok": 0, "repeat": 1, "check": 2}
+
+
+def best(rows):
+    """Each ayah once: a recording's juz' may end past the mushaf's, so an ayah can be cut from two; keep the better."""
+    chosen = {}
+    for r in rows:
+        if r["ayah"] not in chosen or RANK[r["status"]] < RANK[chosen[r["ayah"]]["status"]]:
+            chosen[r["ayah"]] = r
+    return [r for r in rows if chosen[r["ayah"]] is r]
+
+
+def hours(rows):
+    return sum(r["seconds"] for r in rows) / 3600
+
+
 def summary(rows):
     out = []
     for juz in sorted({r["juz"] for r in rows}):
         mine = [r for r in rows if r["juz"] == juz]
-        ok = [r for r in mine if r["status"] == "ok"]
-        out.append(f"juz {juz:02d}: {len(ok)} ok of {len(mine)}")
+        ok = sum(r["status"] == "ok" for r in mine)
+        rep = sum(r["status"] == "repeat" for r in mine)
+        out.append(f"juz {juz:02d}: {ok} ok" + (f", {rep} repeat" if rep else "") + f" of {len(mine)}")
     ok = [r for r in rows if r["status"] == "ok"]
-    out.append(f"ok: {len(ok)} of {len(rows)} ayahs, {sum(r['seconds'] for r in ok) / 3600:.2f} h")
+    rep = [r for r in rows if r["status"] == "repeat"]
+    out.append(f"ok: {len(ok)} of {len(rows)} ayahs, {hours(ok):.2f} h")
+    out.append(f"repeat (he goes back over words): {len(rep)} ayahs, {hours(rep):.2f} h")
     reasons = {}
     for r in rows:
-        if r["status"] != "ok":
+        if r["status"] == "check":
             for why in r["reason"].split("; "):
                 kind = why.split(":")[0].split(" of ")[0].rstrip("0123456789 ")
                 reasons[kind] = reasons.get(kind, 0) + 1
@@ -50,7 +69,7 @@ def clip(r):
 def review_page(rows, texts):
     items = []
     for r in rows:
-        if r["status"] == "ok":
+        if r["status"] != "check":
             continue
         items.append(
             f'<li><p><b>{html.escape(r["ayah"])}</b> (juz {r["juz"]}, {r["seconds"]:.1f} s): {html.escape(r["reason"])}</p>'
@@ -67,7 +86,7 @@ def review_page(rows, texts):
 
 def main():
     work = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "data", "work", "anoun")
-    rows = read_manifests(work)
+    rows = best(read_manifests(work))
     with open(os.path.join(ROOT, "out", "tilawati-warsh", "mushaf.json"), encoding="utf-8") as f:
         texts = json.load(f)["verses"]
     with open(os.path.join(work, "review.html"), "w", encoding="utf-8") as f:

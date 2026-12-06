@@ -99,3 +99,44 @@ export function boundaries(ayahs, seen, ps, span) {
 const pauseEnd = (ps, t) => ps.find((p) => p.start === t)?.end ?? t;
 /** The start of the pause that ends at `t`, or `t`. */
 const pauseStart = (ps, t) => ps.find((p) => p.end === t)?.start ?? t;
+
+/** Its first word heard later than this into the clip: something else is before it. */
+const LATE = 5;
+/** Longer than this between two of its words: something else is inside it (a reciter's pause is shorter). */
+const GAP = 8;
+/** Longer than this after its last word is heard (the engine hears a word up to LAG late, the cut adds a margin). */
+const TAIL = 6;
+
+/**
+ * What the engine heard in one clip of one ayah. `points`: each time the word it is on changes, {t, w} (seconds,
+ * 1-based word). Returns the reasons to check it, whether the reciter went back over words (good recitation, but its
+ * text is then not the ayah's alone), the words heard in order ("1-4,2-5": he went back from 4 to 2), and the timings.
+ */
+export function readTrace(points, nWords, duration) {
+  const runs = [];
+  let gap = 0;
+  points.forEach((p, i) => {
+    if (i) gap = Math.max(gap, p.t - points[i - 1].t);
+    const run = runs.at(-1);
+    if (run && p.w > run.to) run.to = p.w;
+    else if (!run || p.w < run.to) runs.push({ from: p.w, to: p.w, back: run?.to });
+  });
+  const first = points[0]?.t ?? 0, tail = duration - (points.at(-1)?.t ?? 0);
+  const reasons = [];
+  if (first > LATE) reasons.push(`starts late: its first word at ${first.toFixed(1)} s`);
+  if (gap > GAP) reasons.push(`${gap.toFixed(1)} s without its words`);
+  if (tail > TAIL) reasons.push(`goes on ${tail.toFixed(1)} s after its last word`);
+  for (const r of runs.slice(1)) reasons.push(`goes back from word ${r.back} to ${r.from}`);
+  return { reasons, repeats: runs.length > 1, heard: runs.map((r) => `${r.from}-${r.to}`).join(","), first: round(first), gap: round(gap), tail: round(tail) };
+}
+
+/**
+ * A recording's juz' may end a few ayahs before or after the mushaf's. `ayahs`: the juz' with some neighbours either
+ * side, the juz' itself from `from` to `to` (exclusive). The neighbours the engine never heard are left out.
+ */
+export function trimEdges(ayahs, seen, from, to) {
+  let a = 0, b = ayahs.length;
+  while (a < from && !seen.has(ayahs[a])) a++;
+  while (b > to && !seen.has(ayahs[b - 1])) b--;
+  return ayahs.slice(a, b);
+}

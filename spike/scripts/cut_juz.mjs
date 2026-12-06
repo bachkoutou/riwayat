@@ -6,7 +6,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createTilawa, readWav } from "@tilawa/core/node";
-import { boundaries, cleanLocks, pauses } from "./cut-lib.mjs";
+import { boundaries, cleanLocks, pauses, readTrace, trimEdges } from "./cut-lib.mjs";
 
 const [modelDir, wav, refPath, mushafPath, juz, outDir] = process.argv.slice(2);
 const reference = JSON.parse(await readFile(refPath, "utf8"));
@@ -38,10 +38,13 @@ for (const e of await run(tilawa.startFreeRecitation(), samples)) {
 const kept = cleanLocks(locks, (s, a) => index.get(key(s, a)));
 log(`locks: ${locks.length}, kept in order: ${kept.length}`);
 
-// 2. The juz's ayahs, and when each was seen.
+// 2. The juz's ayahs, and when each was seen. The recording's juz' may end a few ayahs off the mushaf's (his juz' 12
+// begins at 11:1, the mushaf's at 11:6): EDGE neighbours either side are kept when heard.
+const EDGE = 10;
 const starts = JSON.parse(await readFile(mushafPath, "utf8")).juz;
-const ayahs = reference.ayahs.slice(starts[juz - 1], starts[juz] ?? reference.ayahs.length).map((x) => key(x.s, x.a));
-const inJuz = new Set(ayahs);
+const from = starts[juz - 1], to = starts[juz] ?? reference.ayahs.length, lo = Math.max(0, from - EDGE);
+const wide = reference.ayahs.slice(lo, to + EDGE).map((x) => key(x.s, x.a));
+const inJuz = new Set(wide);
 const seen = new Map();
 for (const l of kept) {
   const k = key(l.s, l.a), s = seen.get(k);
@@ -51,12 +54,13 @@ for (const l of kept) {
 
 // 3. The cuts.
 const ps = pauses(samples, sampleRate);
+const ayahs = trimEdges(wide, seen, from - lo, to - lo);
 const cuts = boundaries(ayahs, seen, ps, { start: 0, end: samples.length / sampleRate });
 log(`ayahs ${ayahs[0]} to ${ayahs.at(-1)}: ${ayahs.length}, seen ${seen.size}, pauses ${ps.length}`);
 
 // 4. Write each ayah, and check it alone.
 await mkdir(outDir, { recursive: true });
-const rows = [["ayah", "start", "end", "seconds", "status", "reason"].join("\t")];
+const rows = [["ayah", "start", "end", "seconds", "status", "reason", "first", "gap", "tail", "heard"].join("\t")];
 let ok = 0;
 for (const c of cuts) {
   const [s, a] = c.ayah.split(":").map(Number);
@@ -65,6 +69,7 @@ for (const c of cuts) {
   const file = `${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.wav`;
   await writeFile(path.join(outDir, file), wavBytes(clip, sampleRate));
   const why = [];
+  let trace = null;
   if (c.inferred) why.push("not followed: cut from the pauses");
   // Words of another ayah heard well inside the clip: it spills over.
   const others = [...new Set(kept.filter((l) => l.t > c.start + 1.0 && l.t < c.end && key(l.s, l.a) !== c.ayah).map((l) => key(l.s, l.a)))];
@@ -77,14 +82,26 @@ for (const c of cuts) {
     const here = (o) => o.word.surah === s && o.word.ayah === a;
     const locked = events.filter((e) => e.type === "position" && (e.state === "locked" || e.state === "ambiguous") && e.observed.some(here));
     const lastWord = Math.max(0, ...locked.flatMap((e) => e.observed.filter(here).map((o) => o.word.word)));
+    // The word it is on, each time it changes.
+    const points = [];
+    for (const e of locked) {
+      const w = Math.max(...e.observed.filter(here).map((o) => o.word.word));
+      if (w !== points.at(-1)?.w) points.push({ t: e.timeMs / 1000, w });
+    }
+    if (points.length) trace = readTrace(points, words.get(c.ayah), clip.length / sampleRate);
     if (!locked.length) why.push("the engine did not find it");
     else if (lastWord < words.get(c.ayah)) why.push(`stops at word ${lastWord} of ${words.get(c.ayah)}`);
     if (locked.some((e) => e.observed.some((o) => here(o) && o.prefix === "basmala"))) why.push("a basmala before it");
     const mistakes = session.mistakes();
     if (mistakes.length) why.push(`${mistakes.length} mistake(s): ${mistakes.map((m) => `${m.errorClass}@${m.location.word}`).join(" ")}`);
   }
-  if (!why.length) ok++;
-  rows.push([c.ayah, c.start.toFixed(2), c.end.toFixed(2), ((to - from) / sampleRate).toFixed(2), why.length ? "check" : "ok", why.join("; ")].join("\t"));
+  // Going back over words alone is good recitation, kept apart: its text is the words heard, not the ayah's.
+  const back = (trace?.reasons ?? []).filter((r) => r.startsWith("goes back"));
+  why.push(...(trace?.reasons ?? []).filter((r) => !back.includes(r)));
+  const status = why.length ? "check" : back.length ? "repeat" : "ok";
+  why.push(...back);
+  if (status === "ok") ok++;
+  rows.push([c.ayah, c.start.toFixed(2), c.end.toFixed(2), ((to - from) / sampleRate).toFixed(2), status, why.join("; "), trace?.first ?? "", trace?.gap ?? "", trace?.tail ?? "", trace?.heard ?? ""].join("\t"));
 }
 await writeFile(path.join(outDir, "manifest.tsv"), rows.join("\n") + "\n");
 log(`done: ${ok} ok of ${cuts.length}; ${outDir}/manifest.tsv`);
