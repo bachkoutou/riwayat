@@ -7,6 +7,7 @@ import csv
 import html
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,7 +56,7 @@ def summary(rows):
     for r in rows:
         if r["status"] == "check":
             for why in r["reason"].split("; "):
-                kind = why.split(":")[0].split(" of ")[0].rstrip("0123456789 ")
+                kind = re.sub(r"\d+(\.\d+)?", "N", why.split(":")[0])
                 reasons[kind] = reasons.get(kind, 0) + 1
     out += [f"  {n} × {k}" for k, n in sorted(reasons.items(), key=lambda x: -x[1])]
     return "\n".join(out)

@@ -35,6 +35,13 @@ class Report(unittest.TestCase):
         self.assertIn("ok: 2 of 4 ayahs, 0.01 h", text)
         self.assertIn("repeat (he goes back over words): 1 ayahs, 0.00 h", text)
 
+    def test_groups_the_reasons_whatever_their_numbers(self):
+        rows = [{"juz": 1, "ayah": f"1:{i}", "seconds": 5.0, "status": "check", "reason": r} for i, r in
+                enumerate(["9.2 s without its words", "10.0 s without its words; stops at word 3 of 4", "stops at word 13 of 29"])]
+        text = summary(rows)
+        self.assertIn("2 × N s without its words", text)
+        self.assertIn("2 × stops at word N of N", text)
+
     def test_the_review_page_lists_only_the_ayahs_to_check_with_their_audio_text_and_reason(self):
         page = review_page(best(read_manifests(self.dir)), {"1:1": "بِسْمِ اِ۬للَّهِ"})
         self.assertIn('src="juz01/001001.wav"', page)
