@@ -1,5 +1,6 @@
 """Write the Hafs forms for Tilawati v2: each Warsh word that Hafs reads differently, with the sounds around it (the
-word before, the word, the word after, in the same ayah) read the Warsh way and the Hafs way. The app listens to that
+word before, the word, the word after, in the same ayah) read the Warsh way and the Hafs way, then the word itself both
+ways (shown to the reciter: heard «وَلَا» for «فَلَا»). The app listens to that
 stretch both ways and turns the word red when the Hafs way was clearly heard (فَلَا يَخَافُ read وَلَا, مَلِكِ read
 مَالِكِ, يُومِنُونَ read يُؤْمِنُونَ).
 
@@ -71,7 +72,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None) -> dict:
             if ws == hs:
                 continue
             _, a, n = w[i]["ref"]
-            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs]
+            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i]]
     return {
         "version": "hafs-forms-v1",
         "source": "KFGQPC Warsh and Hafs texts through the riwayat phonemizer: draft (tools/hafs_forms.py)",

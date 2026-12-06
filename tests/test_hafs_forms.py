@@ -22,11 +22,11 @@ class HafsForms(unittest.TestCase):
 
     def test_a_word_of_another_letter(self):
         # 91:15 فَلَا (Hafs وَلَا), with the word after it on both sides.
-        self.assertEqual(self.words["91:15:1"], ["فaلAيaخAفu", "وaلAيaخAفu"])
+        self.assertEqual(self.words["91:15:1"], ["فaلAيaخAفu", "وaلAيaخAفu", "فaلA", "وaلA"])
 
     def test_a_madd_in_the_fatiha_numbered_as_the_engine_reads_it(self):
         # Warsh 1:3 is 1:4 for the engine (the basmala is its 1:1).
-        warsh, hafs = self.words["1:4:1"]
+        warsh, hafs, _, _ = self.words["1:4:1"]
         self.assertEqual((warsh, hafs), ("مaلiكiيaومi", "مAلiكiيaومi"))
 
     def test_a_word_read_alike_is_not_listed(self):
@@ -34,11 +34,11 @@ class HafsForms(unittest.TestCase):
 
     def test_a_difference_the_model_cannot_hear_is_not_listed(self):
         # 6:20 أَئِنَّكُمْ: Warsh's eased hamza is heard as a hamza by today's model.
-        self.assertFalse(any(k.startswith("6:20:") and "ءaءiنaكuم" in w for k, (w, _) in self.words.items()))
+        self.assertFalse(any(k.startswith("6:20:") and "ءaءiنaكuم" in v[0] for k, v in self.words.items()))
 
     def test_the_hamza_kept_in_hafs(self):
         # 2:3 يُومِنُونَ (Hafs يُؤْمِنُونَ).
-        warsh, hafs = next(v for k, v in self.words.items() if k.startswith("2:3:") and "يUمiنUن" in v[0])
+        warsh, hafs, _, _ = next(v for k, v in self.words.items() if k.startswith("2:3:") and "يUمiنUن" in v[0])
         self.assertIn("يuءمiنUن", hafs)
 
     def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
@@ -47,7 +47,9 @@ class HafsForms(unittest.TestCase):
 
     def test_the_shape(self):
         self.assertEqual(self.out["version"], "hafs-forms-v1")
-        for k, (w, h) in self.words.items():
+        for k, (w, h, word_w, word_h) in self.words.items():
+            self.assertIn(word_w, w)
+            self.assertIn(word_h, h)
             self.assertRegex(k, r"^\d+:\d+:\d+$")
             self.assertNotEqual(w, h)
             self.assertNotIn("|", w + h)
