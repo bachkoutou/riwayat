@@ -20,3 +20,13 @@ at commit `68e87c1ab1dccea536faa596fa9675af7abb6935` (`tools/`: `v2_student_mode
 
 Checked 2026-12-06 on five of Anoun's ayahs: the rebuilt model reads the same sounds as the phone model (0 of 285
 differ; 99.6% of frames give the same best sound, the rest is int8 rounding). Tests: `.venv-train/bin/python -I tests/test_rebuild_float.py`.
+
+## Dataset, training, export
+
+    python3 -I train/build_dataset.py data/work/train/dataset          # clips as FLAC + manifest.jsonl (resumes)
+    python train/finetune.py --data DATASET --init REBUILT_PT --out OUT  # on Kaggle's GPU; --max-steps N to try on the Mac
+    .venv-train/bin/python -I train/export_model.py data/raw/tilawa-src OUT/best.pt spike/models/manifest.json EXPORT_DIR MODEL_ID
+
+`train/vendor/tilawa/` holds Tilawa's model code (see its SOURCE.md), so `finetune.py` needs nothing else.
+The export was checked 2026-12-06 with the rebuilt (untrained) weights: the engine gives the same verdicts as with
+Tilawa's own file.

@@ -1,0 +1,97 @@
+"""The training set: every Warsh clip the engine passed (ok, or repeat: he went back over words), as 16 kHz mono FLAC,
+with its target sounds in Tilawa's inventory (tilawa-atomic-v3, our reference's `p`), its reciter and split.
+
+Splits: whole reciters are held out for testing (design §4.4: scores on a voice never trained on); of the others, about
+2% of the ayahs check the training as it goes (dev), the rest train. Each clip's split is fixed by its name.
+
+Usage: python3 -I train/build_dataset.py OUT_DIR   (reads data/work/anoun and data/work/everyayah; writes
+OUT_DIR/audio/RECITER/SSSAAA.flac and OUT_DIR/manifest.jsonl; resumes: clips already converted are kept)
+"""
+import csv
+import glob
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEST_RECITERS = {"aljazaery"}
+EVERYAYAH = {
+    "abdul_basit": "warsh_Abdul_Basit_128kbps",
+    "aldosary": "warsh_ibrahim_aldosary_128kbps",
+    "aljazaery": "warsh_yassin_al_jazaery_64kbps",
+}
+
+
+def target(ayah, heard):
+    """The sounds of a clip of this ayah: the whole ayah, or (heard "1-9,6-17") the words he read, in order, each run
+    ending where he stopped in its pausal form."""
+    if not heard:
+        return ayah["p"]
+    offsets = [*ayah["o"], len(ayah["p"]) + 1]
+    word = lambda i: ayah["p"][offsets[i - 1]:offsets[i] - 1]  # noqa: E731 (1-based; without its "|")
+    runs = [tuple(int(x) for x in r.split("-")) for r in heard.split(",")]
+    out = []
+    for k, (a, b) in enumerate(runs):
+        for i in range(a, b + 1):
+            last_of_run = i == b and k < len(runs) - 1
+            out.append(ayah["waqf"][i - 1][0] if last_of_run else word(i))
+    return "|".join(out)
+
+
+def split_of(reciter, ayah, test=TEST_RECITERS):
+    if reciter in test:
+        return "test"
+    h = int(hashlib.sha1(f"{reciter}:{ayah}".encode()).hexdigest()[:8], 16)
+    return "dev" if h % 50 == 0 else "train"
+
+
+def clips():
+    """(reciter, ayah, source audio path, seconds, heard) for every clip passed ok or repeat."""
+    best = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "data/work/anoun/juz*/manifest.tsv"))):
+        for r in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"):
+            if r["status"] in ("ok", "repeat"):
+                s, a = r["ayah"].split(":")
+                rank = r["status"] != "ok"
+                if r["ayah"] not in best or rank < best[r["ayah"]][0]:
+                    best[r["ayah"]] = (rank, ("anoun", r["ayah"], os.path.join(os.path.dirname(path), f"{int(s):03d}{int(a):03d}.wav"),
+                                              float(r["seconds"]), r["heard"] if r["status"] == "repeat" else ""))
+    yield from (v for _, v in best.values())
+    for reciter, folder in EVERYAYAH.items():
+        path = os.path.join(ROOT, "data/work/everyayah", f"{reciter}.tsv")
+        if not os.path.exists(path):
+            continue
+        for r in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"):
+            if r["status"] in ("ok", "repeat"):
+                yield (reciter, r["ayah"], os.path.join(ROOT, "data/raw/everyayah-warsh", folder, r["file"]),
+                       float(r["seconds"]), r["heard"] if r["status"] == "repeat" else "")
+
+
+def main():
+    out = sys.argv[1]
+    ref = {f"{x['s']}:{x['a']}": x for x in json.load(open(os.path.join(ROOT, "out/tilawati-warsh/reference-warsh.json"), encoding="utf-8"))["ayahs"]}
+    rows, hours = [], {}
+    for reciter, ayah, src, seconds, heard in clips():
+        s, a = (int(x) for x in ayah.split(":"))
+        rel = f"audio/{reciter}/{s:03d}{a:03d}.flac"
+        dest = os.path.join(out, rel)
+        if not os.path.exists(dest):
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            subprocess.run(["/usr/local/bin/ffmpeg", "-v", "error", "-y", "-i", src, "-ac", "1", "-ar", "16000", "-c:a", "flac", dest + ".part.flac"], check=True)
+            os.replace(dest + ".part.flac", dest)
+        split = split_of(reciter, ayah)
+        rows.append({"id": f"{reciter}/{s:03d}{a:03d}", "audio": rel, "seconds": seconds, "reciter": reciter, "ayah": ayah,
+                     "split": split, "repeat": bool(heard), "target": target(ref[ayah], heard)})
+        hours[(reciter, split)] = hours.get((reciter, split), 0) + seconds / 3600
+    with open(os.path.join(out, "manifest.jsonl"), "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    for (reciter, split), h in sorted(hours.items()):
+        print(f"{reciter:12s} {split:5s} {h:6.2f} h")
+    print(f"{len(rows)} clips, {sum(hours.values()):.1f} h; {out}/manifest.jsonl")
+
+
+if __name__ == "__main__":
+    main()
