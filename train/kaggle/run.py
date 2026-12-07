@@ -56,6 +56,8 @@ args = [*launch, os.path.join(code, "finetune.py"), "--data", data, "--init", in
         "--batch-seconds", os.environ.get("BATCH_SECONDS", "120"), "--epochs", os.environ.get("EPOCHS", "5"),
         "--hours-limit", "11", "--workers", workers,
         "--max-clip-seconds", os.environ.get("MAX_CLIP_SECONDS", "90")]  # 40 left out 25 of 97 h (long ayahs)
+if os.environ.get("RECITERS"):  # only these reciters train (comma-separated)
+    args += ["--reciters", os.environ["RECITERS"]]
 if os.environ.get("MAX_STEPS"):  # a short trial (push.sh smoke): how fast, and does it run at all
     args += ["--max-steps", os.environ["MAX_STEPS"], "--dev-clips", os.environ.get("DEV_CLIPS", "50")]
 subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"])
