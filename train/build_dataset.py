@@ -4,7 +4,7 @@ with its target sounds in Tilawa's inventory (tilawa-atomic-v3, our reference's 
 Splits: whole reciters are held out for testing (design §4.4: scores on a voice never trained on); of the others, about
 2% of the ayahs check the training as it goes (dev), the rest train. Each clip's split is fixed by its name.
 
-Usage: python3 -I train/build_dataset.py OUT_DIR   (reads data/work/anoun and data/work/everyayah; writes
+Usage: python3 -I train/build_dataset.py OUT_DIR   (reads data/work/anoun, data/work/sayed and data/work/everyayah; writes
 OUT_DIR/audio/RECITER/SSSAAA.flac and OUT_DIR/manifest.jsonl; resumes: clips already converted are kept)
 """
 import csv
@@ -47,18 +47,28 @@ def split_of(reciter, ayah, test=TEST_RECITERS):
     return "dev" if h % 50 == 0 else "train"
 
 
-def clips():
-    """(reciter, ayah, source audio path, seconds, heard) for every clip passed ok or repeat."""
+CUT = {"anoun": "data/work/anoun/juz*/manifest.tsv", "sayed": "data/work/sayed/s*/manifest.tsv"}
+
+
+def cut_clips(reciter, pattern):
+    """A recitation cut into ayahs (folders of SSSAAA.wav and their manifest): each ayah passed ok or repeat, once,
+    the clean take before one where he went back."""
     best = {}
-    for path in sorted(glob.glob(os.path.join(ROOT, "data/work/anoun/juz*/manifest.tsv"))):
+    for path in sorted(glob.glob(pattern)):
         for r in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"):
             if r["status"] in ("ok", "repeat"):
                 s, a = r["ayah"].split(":")
                 rank = r["status"] != "ok"
                 if r["ayah"] not in best or rank < best[r["ayah"]][0]:
-                    best[r["ayah"]] = (rank, ("anoun", r["ayah"], os.path.join(os.path.dirname(path), f"{int(s):03d}{int(a):03d}.wav"),
+                    best[r["ayah"]] = (rank, (reciter, r["ayah"], os.path.join(os.path.dirname(path), f"{int(s):03d}{int(a):03d}.wav"),
                                               float(r["seconds"]), r["heard"] if r["status"] == "repeat" else ""))
     yield from (v for _, v in best.values())
+
+
+def clips():
+    """(reciter, ayah, source audio path, seconds, heard) for every clip passed ok or repeat."""
+    for reciter, pattern in CUT.items():
+        yield from cut_clips(reciter, os.path.join(ROOT, pattern))
     for reciter, folder in EVERYAYAH.items():
         path = os.path.join(ROOT, "data/work/everyayah", f"{reciter}.tsv")
         if not os.path.exists(path):
