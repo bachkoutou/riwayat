@@ -15,7 +15,9 @@ while :; do
         resent=$((resent + 1)); queued=0
         [ "$resent" -ge 3 ] && export MACHINE=NvidiaTeslaP100
         echo "$(date) queued too long: sent again ($resent${MACHINE:+, $MACHINE})"
-        sh train/kaggle/push.sh "$USER" "$WHAT" | tail -1
+        R=$(sh train/kaggle/push.sh "$USER" "$WHAT" 2>&1 | tail -1); echo "$R"
+        case "$R" in *"session count"*)  # Kaggle counts 2 sessions open (one may be a stuck one): only its website stops them
+          echo "$(date) BLOCKED: stop the old sessions on kaggle.com (profile > View Active Events)"; exit 3 ;; esac
       fi ;;
     *RUNNING*) queued=0 ;;
     *) echo "$(date) $S"; exit 0 ;;
