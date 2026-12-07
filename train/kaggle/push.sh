@@ -21,9 +21,14 @@ push_dataset() { # dir id
 }
 case "$WHAT" in
   data)
-    # The test reciters' audio stays here (they are scored on the Mac): hard links, no copy.
+    # The test reciters' audio stays here (they are scored on the Mac): hard links, no copy. One folder per reciter
+    # (audio-R/audio/R/): the CLI zips and sends one folder at a time, so the temp space is one reciter's, not all.
     D="$STAGE/data"; rm -rf "$D"; mkdir -p "$D"
-    (cd data/work/train/dataset && find . -path ./audio/aljazaery -prune -o -type f ! -name dataset-metadata.json -print | cpio -pdl --quiet "../../../../$D")
+    cp data/work/train/dataset/manifest.jsonl "$D/"
+    for R in data/work/train/dataset/audio/*; do
+      r=$(basename "$R"); [ "$r" = aljazaery ] && continue
+      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset/audio && find "$r" -type f -print | cpio -pdl --quiet "../../../../../$D/audio-$r/audio")
+    done
     meta "$D" riwayat-warsh-data "riwayat-warsh-data"
     push_dataset "$D" riwayat-warsh-data ;;
   code)

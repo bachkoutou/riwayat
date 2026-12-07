@@ -23,13 +23,19 @@ def find(pattern):
 
 
 data = os.path.dirname(find("manifest.jsonl"))
-if not os.path.isdir(os.path.join(data, "audio")):  # uploaded zipped: unpack once
+if not os.path.isdir(os.path.join(data, "audio")):
+    # Uploaded one folder per reciter (audio-RECITER/audio/RECITER/, so the Mac zips one at a time), zipped or
+    # unpacked by Kaggle: gathered under one audio/ (links, no copy), zips unpacked once.
     tmp = "/kaggle/temp/data"
-    if not os.path.isdir(os.path.join(tmp, "audio")):
-        os.makedirs(tmp, exist_ok=True)
-        for z in glob.glob(os.path.join(data, "*.zip")):
+    os.makedirs(os.path.join(tmp, "audio"), exist_ok=True)
+    for z in glob.glob(os.path.join(data, "*.zip")):
+        if not os.path.isdir(os.path.join(tmp, "audio", os.path.basename(z)[len("audio-"):-len(".zip")])):
             zipfile.ZipFile(z).extractall(tmp)
-        shutil.copy(os.path.join(data, "manifest.jsonl"), tmp)
+    for d in glob.glob(os.path.join(data, "audio-*", "audio", "*")):
+        link = os.path.join(tmp, "audio", os.path.basename(d))
+        if not os.path.exists(link):
+            os.symlink(d, link)
+    shutil.copy(os.path.join(data, "manifest.jsonl"), tmp)
     data = tmp
 code = os.path.dirname(find("finetune.py"))
 init = find("tilawa-v2-full-rebuilt.pt")
