@@ -5,7 +5,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
 import tempfile  # noqa: E402
-from build_dataset import cut_clips, split_of, target  # noqa: E402
+from build_dataset import cut_clips, hafs_clips, split_of, target, TEST_RECITERS  # noqa: E402
 
 # Two words: «اِ۬لْحَمْدُ لِلهِ» as our reference writes them (sounds, word offsets, pausal forms).
 AYAH = {"s": 1, "a": 2, "w": ["اِ۬لْحَمْدُ", "لِلهِ", "رَبِّ"], "p": "ءaلحaمدu|لiلAهi|رaب", "o": [0, 9, 16],
@@ -33,6 +33,22 @@ class CutRecitations(unittest.TestCase):
             got = list(cut_clips("sayed", os.path.join(d, "s*/manifest.tsv")))
         self.assertEqual([(r, a, os.path.basename(p), s, h) for r, a, p, s, h in got],
                          [("sayed", "1:1", "001001.wav", 2.0, ""), ("sayed", "2:1", "002001.wav", 4.0, "1-1,1-1")])
+
+
+class HafsRecitations(unittest.TestCase):
+    def test_every_ayah_file_of_a_hafs_reciter_is_a_clip_of_his_reciter_named_hafs(self):
+        # Verse-by-verse Hafs (EveryAyah): SSSAAA.mp3, labeled with Tilawa's Hafs reference, what was recited.
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "Husary_128kbps"))
+            for name in ["002003.mp3", "002004.mp3", "readme.txt"]:
+                open(os.path.join(d, "Husary_128kbps", name), "w").close()
+            got = list(hafs_clips(d, {"hafs_husary": "Husary_128kbps", "hafs_absent": "Nobody_64kbps"}))
+        self.assertEqual([(r, a, os.path.basename(p)) for r, a, p in got],
+                         [("hafs_husary", "2:3", "002003.mp3"), ("hafs_husary", "2:4", "002004.mp3")])
+
+    def test_one_hafs_voice_is_held_out_to_measure_the_hafs_readings_caught(self):
+        self.assertIn("hafs_minshawy", TEST_RECITERS)
+        self.assertEqual(split_of("hafs_minshawy", "2:3"), "test")
 
 
 class Splits(unittest.TestCase):

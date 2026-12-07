@@ -16,7 +16,12 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEST_RECITERS = {"aljazaery"}
+TEST_RECITERS = {"aljazaery", "hafs_minshawy"}
+# Hafs, verse by verse (EveryAyah), labeled with Tilawa's Hafs reference: what was recited, never Warsh's text. So the
+# model keeps hearing a hamza or a madd that is said, and the app can tell a Hafs reading from a Warsh one.
+HAFS = {"hafs_husary": "Husary_128kbps", "hafs_alafasy": "Alafasy_128kbps", "hafs_minshawy": "Minshawy_Murattal_128kbps"}
+HAFS_DIR = os.path.join(ROOT, "data/raw/everyayah-hafs")
+HAFS_REF = os.path.join(ROOT, "data/raw/tilawa-ref/ref-v3.json")
 EVERYAYAH = {
     "abdul_basit": "warsh_Abdul_Basit_128kbps",
     "aldosary": "warsh_ibrahim_aldosary_128kbps",
@@ -79,11 +84,31 @@ def clips():
                        float(r["seconds"]), r["heard"] if r["status"] == "repeat" else "")
 
 
+def hafs_clips(root=HAFS_DIR, reciters=HAFS):
+    """(reciter, ayah, source audio path) for every SSSAAA.mp3 of each Hafs reciter present."""
+    for reciter, folder in reciters.items():
+        for path in sorted(glob.glob(os.path.join(root, folder, "[0-9]" * 6 + ".mp3"))):
+            n = os.path.basename(path)[:6]
+            yield reciter, f"{int(n[:3])}:{int(n[3:])}", path
+
+
+def seconds_of(path):
+    out = subprocess.run(["/usr/local/bin/ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                         check=True, capture_output=True, text=True).stdout
+    return float(out.strip())
+
+
 def main():
     out = sys.argv[1]
     ref = {f"{x['s']}:{x['a']}": x for x in json.load(open(os.path.join(ROOT, "out/tilawati-warsh/reference-warsh.json"), encoding="utf-8"))["ayahs"]}
+    refs = {"warsh": ref}
+    if os.path.exists(HAFS_REF):
+        refs["hafs"] = {f"{x['s']}:{x['a']}": x for x in json.load(open(HAFS_REF, encoding="utf-8"))["ayahs"]}
+    every = [(*c, "warsh") for c in clips()]
+    if "hafs" in refs:
+        every += [(r, a, p, None, "", "hafs") for r, a, p in hafs_clips() if a in refs["hafs"]]
     rows, hours = [], {}
-    for reciter, ayah, src, seconds, heard in clips():
+    for reciter, ayah, src, seconds, heard, riwayah in every:
         s, a = (int(x) for x in ayah.split(":"))
         rel = f"audio/{reciter}/{s:03d}{a:03d}.flac"
         dest = os.path.join(out, rel)
@@ -91,9 +116,11 @@ def main():
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             subprocess.run(["/usr/local/bin/ffmpeg", "-v", "error", "-y", "-i", src, "-ac", "1", "-ar", "16000", "-c:a", "flac", dest + ".part.flac"], check=True)
             os.replace(dest + ".part.flac", dest)
+        if seconds is None:
+            seconds = seconds_of(dest)
         split = split_of(reciter, ayah)
         rows.append({"id": f"{reciter}/{s:03d}{a:03d}", "audio": rel, "seconds": seconds, "reciter": reciter, "ayah": ayah,
-                     "split": split, "repeat": bool(heard), "target": target(ref[ayah], heard)})
+                     "split": split, "repeat": bool(heard), "riwayah": riwayah, "target": target(refs[riwayah][ayah], heard)})
         hours[(reciter, split)] = hours.get((reciter, split), 0) + seconds / 3600
     with open(os.path.join(out, "manifest.jsonl"), "w", encoding="utf-8") as f:
         for r in rows:

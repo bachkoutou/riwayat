@@ -10,8 +10,10 @@ import os
 import sys
 
 
-def sample(rows, n, max_seconds=40):
-    pool = sorted((r for r in rows if r["split"] == "test" and not r["repeat"] and r["seconds"] <= max_seconds), key=lambda r: r["id"])
+def sample(rows, n, max_seconds=40, riwayah="warsh"):
+    """N whole test ayahs of one reading (Warsh, or with EVAL_RIWAYAH=hafs the held-out Hafs voice), spread out."""
+    pool = sorted((r for r in rows if r["split"] == "test" and not r["repeat"] and r["seconds"] <= max_seconds
+                   and r.get("riwayah", "warsh") == riwayah), key=lambda r: r["id"])
     step = max(1, len(pool) // n)
     return pool[::step][:n]
 
@@ -26,7 +28,7 @@ def main():
 
     m = json.load(open(manifest, encoding="utf-8"))
     rows = [json.loads(line) for line in open(os.path.join(data, "manifest.jsonl"), encoding="utf-8")]
-    clips = sample(rows, int(n))
+    clips = sample(rows, int(n), riwayah=os.environ.get("EVAL_RIWAYAH", "warsh"))
     errs, refs = [0] * len(models), 0
     for k, r in enumerate(clips):
         wave, rate = sf.read(os.path.join(data, r["audio"]), dtype="float32")
