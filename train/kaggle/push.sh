@@ -48,6 +48,10 @@ case "$WHAT" in
       push_dataset "$STAGE/smoke" riwayat-warsh-smoke
       printf 'import os\nos.environ["MAX_STEPS"] = "300"\n' > "$STAGE/kernel/run.py"
     fi
+    # Settings for this run from the Mac's environment (MAX_CLIP_SECONDS, EPOCHS, BATCH_SECONDS), written into the notebook.
+    for V in MAX_CLIP_SECONDS EPOCHS BATCH_SECONDS; do
+      eval "X=\${$V:-}"; [ -n "$X" ] && printf 'import os\nos.environ["%s"] = "%s"\n' "$V" "$X" >> "$STAGE/kernel/run.py"
+    done
     cat train/kaggle/run.py >> "$STAGE/kernel/run.py"   # (fresh: PREV stays empty, so nothing resumes)
     PREV=""
     if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""; fi
