@@ -4,6 +4,8 @@
 #   sh train/kaggle/push.sh KAGGLE_USERNAME data       first time, or when the data changed (large upload)
 #   sh train/kaggle/push.sh KAGGLE_USERNAME code       first time, or when the code changed
 #   sh train/kaggle/push.sh KAGGLE_USERNAME run        starts (or resumes) a training session on Kaggle's GPU
+#   sh train/kaggle/push.sh KAGGLE_USERNAME fresh      a new training from Tilawa's weights (new data): the last
+#                                                      session's checkpoint is not attached; run again resumes it
 #   sh train/kaggle/push.sh KAGGLE_USERNAME smoke      a 300-step trial on ~400 clips (its own small dataset and
 #                                                      notebook): checks Kaggle runs it, and measures the speed
 set -eu
@@ -30,7 +32,7 @@ case "$WHAT" in
     cp data/work/train/tilawa-v2-full-rebuilt.pt "$STAGE/code/"
     meta "$STAGE/code" riwayat-warsh-code "riwayat-warsh-code"
     push_dataset "$STAGE/code" riwayat-warsh-code ;;
-  run|smoke)
+  run|smoke|fresh)
     NAME=riwayat-warsh-finetune; DATA=riwayat-warsh-data
     rm -rf "$STAGE/kernel"; mkdir -p "$STAGE/kernel"
     if [ "$WHAT" = smoke ]; then
@@ -41,7 +43,7 @@ case "$WHAT" in
       push_dataset "$STAGE/smoke" riwayat-warsh-smoke
       printf 'import os\nos.environ["MAX_STEPS"] = "300"\n' > "$STAGE/kernel/run.py"
     fi
-    cat train/kaggle/run.py >> "$STAGE/kernel/run.py"
+    cat train/kaggle/run.py >> "$STAGE/kernel/run.py"   # (fresh: PREV stays empty, so nothing resumes)
     PREV=""
     if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""; fi
     cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
@@ -50,5 +52,5 @@ case "$WHAT" in
  "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"], "kernel_sources": [$PREV]}
 JSON
     $K kernels push -p "$STAGE/kernel" ;;
-  *) echo "usage: push.sh USER data|code|run|smoke" >&2; exit 2 ;;
+  *) echo "usage: push.sh USER data|code|run|fresh|smoke" >&2; exit 2 ;;
 esac
