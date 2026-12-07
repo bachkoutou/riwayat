@@ -57,7 +57,7 @@ case "$WHAT" in
     if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""; fi
     cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
 {"id": "$USER/$NAME", "title": "$NAME", "code_file": "run.py", "language": "python",
- "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "machine_shape": "NvidiaTeslaT4",
+ "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "machine_shape": "${MACHINE:-NvidiaTeslaT4}",
  "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"], "kernel_sources": [$PREV]}
 JSON
     $K kernels push -p "$STAGE/kernel" ;;
