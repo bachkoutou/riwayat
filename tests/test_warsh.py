@@ -42,6 +42,17 @@ class Spelling(unittest.TestCase):
     def test_doubled_lam_of_alladhina(self):  # 2:2
         self.assertEqual(warsh("اَ۬لذِينَ", "يُومِنُونَ"), ["ءaلaذIنa", "يUمiنUن"])
 
+    def test_doubled_lam_before_a_sukun(self):  # 2:163 «اِ۬ليْلِ»: the lam the text leaves unmarked is doubled, with fatha
+        self.assertEqual(warsh("وَاخْتِلَٰفِ", "اِ۬ليْلِ", "وَالنَّهَارِ"), ["وaختiلAفi", "لaيلi", "وaنaهAر"])
+        self.assertEqual(warsh("وَاليْلِ", "إِذَا"), ["وaلaيلi", "ءiذA"])  # 92:1
+
+    def test_doubled_lam_after_the_prefix_li(self):  # 2:78 «لِّلذِينَ»: no alif, the same unmarked lam
+        self.assertEqual(warsh("فَوَيْلٞ", "لِّلذِينَ", "يَكْتُبُونَ"), ["فaوaيلu", "لiلaذIنa", "يaكتuبUن"])
+
+    def test_unmarked_alif_after_a_prefix_before_an_unmarked_letter(self):  # 2:59 «فَانفَجَرَتْ»: hamzat al-wasl
+        self.assertEqual(warsh("فَانفَجَرَتْ", "مِنْهُ"), ["فaںفaجaرaت", "مiنه"])
+        self.assertEqual(warsh("فَانظُرْ", "إِلَيْهِ"), ["فaںظuر", "ءiلaيه"])
+
     def test_tanwin_written_on_the_alif(self):  # 20:9, 76:2
         self.assertEqual(warsh("نَاراٗ", "فَقَالَ"), ["نAرaں", "فaقAل"])
         self.assertEqual(warsh("سَمِيعاَۢ", "بَصِيراًۖ"), ["سaمIعaم", "بaصIرA"])

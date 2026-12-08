@@ -193,9 +193,10 @@ def _warsh_spelling(units: list[Unit], mushaf: str = "warsh") -> None:
                 prev.vowel = u.vowel  # 76:2: the fatha is written on the alif too
             u.tanwin, u.tanwin_merged, u.iqlab, u.vowel = None, False, False, None
         # An unmarked alif after prefix letters (wa-, fa-, bi-, ka-, li-) and before the lam of al-: hamzat al-wasl.
-        # Also before a doubled or sukun letter («فَاتَّقُوا», «فَاسْتَوَىٰ»): a long aa can't come before them.
+        # Also before a doubled or sukun letter («فَاتَّقُوا», «فَاسْتَوَىٰ»): a long aa can't come before them; nor
+        # before a letter the text leaves unmarked (2:59 «فَانفَجَرَتْ», the noon hidden: ikhfa).
         if (u.base == "ا" and 0 < i <= 2 and not u.marks and follow is not None
-                and (follow.base == "ل" or follow.shadda or follow.sukun)
+                and (follow.base == "ل" or follow.shadda or follow.sukun or _unmarked(follow, units[i + 2] if i + 2 < len(units) else None))
                 and all(x.base in "وفبكل" and x.vowel for x in units[:i])):
             u.wasl = True
         # Qalun, «نِعِمَّا» (2:270, 4:58): the low mark before the doubled mim is the kasra said briefly (ikhtilas).
@@ -204,6 +205,14 @@ def _warsh_spelling(units: list[Unit], mushaf: str = "warsh") -> None:
         # The imala mark stands where the fatha would be.
         if u.imala and not u.vowel:
             u.vowel = "a"
+
+
+def _unmarked(u: Unit, after: Unit | None) -> bool:
+    """A letter the text leaves with no vowel at all (2:59 «فَانفَجَرَتْ», the noon hidden), its tanwin not written on the
+    alif after it either (7:26 «لِبَاساٗ», a long aa)."""
+    if u.vowel or u.long_after or u.tanwin or u.sukun or u.shadda:
+        return False
+    return not (after is not None and after.base in ("ا", "ى", DOTLESS_YA) and (after.tanwin or after.iqlab or after.marks))
 
 
 def _apply_marks(u: Unit) -> None:
@@ -408,8 +417,10 @@ def word_sounds(units: list[Unit], *, first: bool, nxt: list[Unit] | None, musha
                 gem.append(len(out))
                 out += ["ل", "A"]  # 1:1 (Warsh): the doubled lam of the name of Allah, written without shadda
                 continue
-            if (base == "ل" and idx > 0 and units[idx - 1].wasl and follow is not None
-                    and not follow.shadda and not follow.sukun):
+            # The unmarked lam after hamzat al-wasl, or after the prefix لِ (2:78 «لِّلذِينَ»), before a letter that isn't
+            # doubled: the doubled lam of «الَّذِي», «الَّتِي», «الَّيْل» (2:163 «اِ۬ليْلِ», its ya with sukun).
+            if (base == "ل" and idx > 0 and follow is not None and not follow.shadda and not u.sukun and not u.vowel
+                    and (units[idx - 1].wasl or (idx == 1 and units[0].base == "ل" and units[0].vowel == "i"))):
                 _note(notes, "alladhina-lam")
                 gem.append(len(out))
                 out += ["ل", "a"]  # «اَ۬لذِينَ», «الَّتِي»: the doubled lam the Warsh text leaves unmarked
