@@ -197,7 +197,8 @@ def _warsh_spelling(units: list[Unit], mushaf: str = "warsh") -> None:
         # before a letter the text leaves unmarked (2:59 «فَانفَجَرَتْ», the noon hidden: ikhfa).
         if (u.base == "ا" and 0 < i <= 2 and not u.marks and follow is not None
                 and (follow.base == "ل" or follow.shadda or follow.sukun or _unmarked(follow, units[i + 2] if i + 2 < len(units) else None))
-                and all(x.base in "وفبكل" and x.vowel for x in units[:i])):
+                and (all(x.base in "وفبكل" and x.vowel for x in units[:i])
+                     or (i == 1 and units[0].base == "ت" and "".join(x.base for x in units[2:4]) == "لل"))):  # «تَاللَّهِ»
             u.wasl = True
         # Qalun, «نِعِمَّا» (2:270, 4:58): the low mark before the doubled mim is the kasra said briefly (ikhtilas).
         if mushaf == "qaloon" and u.imala and u.base == "ع" and follow is not None and follow.shadda:

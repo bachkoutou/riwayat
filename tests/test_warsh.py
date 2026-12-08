@@ -53,6 +53,10 @@ class Spelling(unittest.TestCase):
         self.assertEqual(warsh("فَانفَجَرَتْ", "مِنْهُ"), ["فaںفaجaرaت", "مiنه"])
         self.assertEqual(warsh("فَانظُرْ", "إِلَيْهِ"), ["فaںظuر", "ءiلaيه"])
 
+    def test_the_oath_ta_before_the_name_of_allah(self):  # 12:73 «تَاللَّهِ»: hamzat al-wasl; 4:104 «تَالَمُونَ» keeps aa
+        self.assertEqual(warsh("قَالُواْ", "تَاللَّهِ", "لَقَدْ"), ["قAلU", "تaلAهi", "لaقaد"])
+        self.assertEqual(warsh("فَإِنَّهُمْ", "يَالَمُونَ", "كَمَا", "تَالَمُونَ"), ["فaءiنaهuم", "يAلaمUنa", "كaمA", "تAلaمUن"])
+
     def test_tanwin_written_on_the_alif(self):  # 20:9, 76:2
         self.assertEqual(warsh("نَاراٗ", "فَقَالَ"), ["نAرaں", "فaقAل"])
         self.assertEqual(warsh("سَمِيعاَۢ", "بَصِيراًۖ"), ["سaمIعaم", "بaصIرA"])
