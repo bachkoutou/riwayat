@@ -29,16 +29,44 @@ import torch.nn.functional as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "vendor", "tilawa")]
-from v2_student_model import StudentConfig, TilawaV2Student  # noqa: E402
+from v2_student_model import VOCAB_SPECS, StudentConfig, TilawaV2Student  # noqa: E402
 from v2_teacher_model import BLANK_ID, CHAR_TO_ID, ctc_greedy_decode, edit_distance  # noqa: E402
 
 FBANK_PAD = -23.0259
 AUX = ("timing_log_probs", "gem", "boundary", "conf")
 
 
-def build_model():
-    cfg = StudentConfig(profile="full", vocab="ref_v3", use_inter1=True, use_aux_20ms=True, enable_articulatory_heads=False)
+# The taqlil model (--taqlil; docs/plans/2026-12-08-taqlil.md): Tilawa's 38 sounds, ids unchanged, then Warsh's taqlil
+# (E, id 38), the inventory riwayat-taqlil-v1 (tools/build_reference.py).
+TAQLIL_ID = 38
+VOCAB_SPECS["riwayat_taqlil_v1"] = {**VOCAB_SPECS["ref_v3"], "name": "riwayat_taqlil_v1", "inventory": "riwayat-taqlil-v1",
+                                    "size": 39, "tokens": VOCAB_SPECS["ref_v3"]["tokens"] + "E",
+                                    "symbols": [*VOCAB_SPECS["ref_v3"]["symbols"], "ee"]}
+HEADS = ("ctc_output.1", "inter1_head", "timing_head")  # the layers with one row per sound
+TAQLIL_START = -3.0  # E starts as A's row less this: the untrained model reads as the start one, and never says E
+
+
+def char_ids(taqlil):
+    return {**CHAR_TO_ID, "E": TAQLIL_ID} if taqlil else dict(CHAR_TO_ID)
+
+
+def build_model(taqlil=False):
+    cfg = StudentConfig(profile="full", vocab="riwayat_taqlil_v1" if taqlil else "ref_v3", use_inter1=True,
+                        use_aux_20ms=True, enable_articulatory_heads=False)
     return TilawaV2Student(cfg)
+
+
+def grow(state):
+    """Start weights for the taqlil model: each head gets a row for E, a copy of A's (the nearest sound), its bias lowered
+    by TAQLIL_START. A copy of `state`; weights already grown come back as they are."""
+    out = dict(state)
+    a = CHAR_TO_ID["A"]
+    for k in HEADS:
+        w, b = state[k + ".weight"], state[k + ".bias"]
+        if w.shape[0] == TAQLIL_ID:
+            out[k + ".weight"] = torch.cat([w, w[a:a + 1]])
+            out[k + ".bias"] = torch.cat([b, b[a:a + 1] + TAQLIL_START])
+    return out
 
 
 def fbank(wave):
@@ -64,8 +92,8 @@ def spec_augment(f, rng):
 
 
 class Clips:
-    def __init__(self, root, rows):
-        self.root, self.rows = root, rows
+    def __init__(self, root, rows, ids=None):
+        self.root, self.rows, self.ids = root, rows, ids or CHAR_TO_ID
 
     def item(self, i, rng=None):
         r = self.rows[i]
@@ -74,7 +102,7 @@ class Clips:
         f = fbank(wave)
         if rng is not None:
             f = spec_augment(f, rng)
-        return f, [CHAR_TO_ID[c] for c in r["target"]]
+        return f, [self.ids[c] for c in r["target"]]
 
 
 def batches(rows, max_seconds, rng):
@@ -127,7 +155,10 @@ def aux_pull(out, ref, lens20):
     T = out["timing_log_probs"].shape[1]
     mask = (torch.arange(T, device=lens20.device)[None] < lens20[:, None]).float()
     n = mask.sum().clamp_min(1)
-    kl = (ref["timing_log_probs"].exp() * (ref["timing_log_probs"] - out["timing_log_probs"])).sum(-1)
+    mine, V = out["timing_log_probs"], ref["timing_log_probs"].shape[-1]
+    if mine.shape[-1] > V:  # the taqlil model against the 38-sound teacher: its 38 sounds, renormalised
+        mine = mine[..., :V] - torch.logsumexp(mine[..., :V], -1, keepdim=True)
+    kl = (ref["timing_log_probs"].exp() * (ref["timing_log_probs"] - mine)).sum(-1)
     loss = (kl * mask).sum() / n
     for k in ("gem", "boundary", "conf"):
         d = (out[k] - ref[k]) ** 2
@@ -171,6 +202,7 @@ def main():
     p.add_argument("--reciters", default="", help="only these, comma-separated (default: all train reciters)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--taqlil", action="store_true", help="learn taqlil too (E, id 38): targets from build_dataset.py --taqlil")
     args = p.parse_args()
     started = time.time()
     os.makedirs(args.out, exist_ok=True)
@@ -211,16 +243,17 @@ def main():
     rows = [json.loads(l) for l in open(os.path.join(args.data, "manifest.jsonl"), encoding="utf-8")]
     keep = set(args.reciters.split(",")) if args.reciters else None
     rows = [r for r in rows if r["seconds"] <= args.max_clip_seconds and (keep is None or r["reciter"] in keep or r["split"] == "test")]
-    data = Clips(args.data, rows)
+    data = Clips(args.data, rows, char_ids(args.taqlil))
     train = [i for i, r in enumerate(rows) if r["split"] == "train"]
     dev = [i for i, r in enumerate(rows) if r["split"] == "dev"]
     random.Random(1).shuffle(dev)
     note(event="data", train=len(train), train_hours=round(sum(rows[i]["seconds"] for i in train) / 3600, 2), dev=len(dev),
          device=device, gpus=world)
 
-    model, teacher = build_model().to(device), build_model().to(device)
+    # The teacher (the helper heads' pull) is the start model as it was: Tilawa's 38 sounds.
+    model, teacher = build_model(args.taqlil).to(device), build_model(False).to(device)
     init = torch.load(args.init, map_location="cpu")["model"]
-    model.load_state_dict(init)
+    model.load_state_dict(grow(init) if args.taqlil else init)
     teacher.load_state_dict(init)
     teacher.eval().requires_grad_(False)
     model.set_batch_count(1e9)  # icefall's schedules (dropout, balancers) at their final, quiet values

@@ -19,6 +19,19 @@ WARSH_SOURCES = [
 ]
 
 
+def taqlil_manifest(m: dict) -> dict:
+    """The manifest of the taqlil model (Tilawa's 38 sounds, then taqlil E, id 38: riwayat-taqlil-v1)."""
+    import copy
+
+    t = copy.deepcopy(m)
+    t.update(vocab="riwayat-taqlil-v1", inventory="riwayat-taqlil-v1", vocabSize=39, tokens=m["tokens"] + "E",
+             symbols=[*m["symbols"], "ee"])
+    for h in t["heads"].values():
+        if h["shape"][-1] == 38:
+            h["shape"][-1] = 39
+    return t
+
+
 def sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -34,8 +47,15 @@ def main():
     from v2_student_export import export_v2_onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
-    model = build_model(src)
-    model.load_state_dict(torch.load(ckpt, map_location="cpu")["model"])
+    state = torch.load(ckpt, map_location="cpu")["model"]
+    taqlil = state["ctc_output.1.weight"].shape[0] == 39  # the taqlil model (train/finetune.py --taqlil)
+    if taqlil:
+        from finetune import build_model as build_taqlil  # registers its vocabulary with Tilawa's model code
+
+        model = build_taqlil(True)
+    else:
+        model = build_model(src)
+    model.load_state_dict(state)
     os.makedirs(out, exist_ok=True)
     dst = os.path.join(out, "model.onnx")
     with tempfile.TemporaryDirectory() as tmp:
@@ -44,6 +64,8 @@ def main():
         quantize_dynamic(fp32, dst, op_types_to_quantize=["MatMul"], weight_type=QuantType.QInt8)
         fp32_sha = sha256(fp32)
     m = json.load(open(original, encoding="utf-8"))
+    if taqlil:
+        m = taqlil_manifest(m)
     m.update(id=model_id, file="model.onnx", bytes=os.path.getsize(dst), sha256=sha256(dst), quantizedFrom=fp32_sha,
              trainStep=None, finetunedFrom=m["id"], trainingSources=[*m["trainingSources"], *WARSH_SOURCES])
     with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as f:

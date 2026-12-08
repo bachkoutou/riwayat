@@ -8,6 +8,11 @@
 #                                                      session's checkpoint is not attached; run again resumes it
 #   sh train/kaggle/push.sh KAGGLE_USERNAME smoke      a 300-step trial on ~400 clips (its own small dataset and
 #                                                      notebook): checks Kaggle runs it, and measures the speed
+#   sh train/kaggle/push.sh KAGGLE_USERNAME taqlil-data  the taqlil manifest alone (build_dataset.py --taqlil, in
+#                                                      dataset-taqlil): the audio is the warsh and qalun data's
+# The taqlil training (docs/plans/2026-12-08-taqlil.md), from training 3:
+#   NAME=riwayat-taqlil-finetune FROM=riwayat-warsh-finetune EXTRA_DATA=riwayat-qalun-data,riwayat-taqlil-data \
+#   MANIFEST=riwayat-taqlil-data TAQLIL=1 sh train/kaggle/push.sh KAGGLE_USERNAME fresh
 set -eu
 USER="$1"; WHAT="$2"
 K=.venv-train/bin/kaggle
@@ -38,6 +43,11 @@ case "$WHAT" in
     cp data/work/train/tilawa-v2-full-rebuilt.pt "$STAGE/code/"
     meta "$STAGE/code" riwayat-warsh-code "riwayat-warsh-code"
     push_dataset "$STAGE/code" riwayat-warsh-code ;;
+  taqlil-data)
+    D="$STAGE/taqlil-data"; rm -rf "$D"; mkdir -p "$D"
+    cp data/work/train/dataset-taqlil/manifest.jsonl "$D/"
+    meta "$D" riwayat-taqlil-data "riwayat-taqlil-data"
+    push_dataset "$D" riwayat-taqlil-data ;;
   qalun-data)
     # Only the Qalun reciters' audio (but the test voice) and the whole manifest: the rest is in riwayat-warsh-data.
     D="$STAGE/qalun-data"; rm -rf "$D"; mkdir -p "$D"
@@ -62,20 +72,21 @@ case "$WHAT" in
       printf 'import os\nos.environ["MAX_STEPS"] = "300"\n' > "$STAGE/kernel/run.py"
     fi
     # Settings for this run from the Mac's environment (MAX_CLIP_SECONDS, EPOCHS, BATCH_SECONDS, RECITERS), written into the notebook.
-    [ -n "${EXTRA_DATA:-}" ] && export MANIFEST="$EXTRA_DATA"
-    for V in MAX_CLIP_SECONDS EPOCHS BATCH_SECONDS RECITERS MANIFEST; do
+    [ -n "${EXTRA_DATA:-}" ] && [ -z "${MANIFEST:-}" ] && export MANIFEST="${EXTRA_DATA##*,}"
+    for V in MAX_CLIP_SECONDS EPOCHS BATCH_SECONDS RECITERS MANIFEST TAQLIL; do
       eval "X=\${$V:-}"; [ -n "$X" ] && printf 'import os\nos.environ["%s"] = "%s"\n' "$V" "$X" >> "$STAGE/kernel/run.py"
     done
     PREV=""   # (fresh: PREV stays empty, so nothing resumes)
     if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""
     elif [ "$WHAT" != smoke ] && [ -n "${FROM:-}" ]; then PREV="\"$USER/$FROM\""; printf 'import os\nos.environ["START_FROM_PREVIOUS"] = "1"\n' >> "$STAGE/kernel/run.py"; fi
     cat train/kaggle/run.py >> "$STAGE/kernel/run.py"
-    EXTRA=""; [ -n "${EXTRA_DATA:-}" ] && EXTRA=", \"$USER/$EXTRA_DATA\""   # (quoted here: a heredoc keeps the backslashes)
+    EXTRA=""   # one or more datasets, comma-separated (quoted here: a heredoc keeps the backslashes)
+    for X in $(echo "${EXTRA_DATA:-}" | tr ',' ' '); do EXTRA="$EXTRA, \"$USER/$X\""; done
     cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
 {"id": "$USER/$NAME", "title": "$NAME", "code_file": "run.py", "language": "python",
  "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "machine_shape": "${MACHINE:-NvidiaTeslaT4}",
  "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"$EXTRA], "kernel_sources": [$PREV]}
 JSON
     $K kernels push -p "$STAGE/kernel" ;;
-  *) echo "usage: push.sh USER data|qalun-data|code|run|fresh|smoke" >&2; exit 2 ;;
+  *) echo "usage: push.sh USER data|qalun-data|taqlil-data|code|run|fresh|smoke" >&2; exit 2 ;;
 esac
