@@ -61,6 +61,10 @@ class HafsForms(unittest.TestCase):
         self.assertEqual(w["112:4:5"][:2], ["كuفuءaنaحaد", "كuفuءaنءaحaد"])
         self.assertEqual(w["92:13:4"][:2], ["لaلAخiرaتaوaلUلA", "لaلAخiرaتaوaلءUلA"])
         self.assertEqual(w["2:5:5"][1], "سaوAءuنعaلaيهiمءAںذaرتaهuمU")  # the next word's edge unchanged: all Warsh's
+        self.assertEqual(w["6:15:13"][1], "يuطعaمuقuلءiنiيa")  # إِنِّيَ keeps its nun and its ya al-idafa
+        self.assertEqual(w["2:32:12"][1], "لaكuمUءiنIءaعلaمu")  # لَكُمُۥٓ keeps its silat al-mim
+        self.assertEqual(w["2:139:13"][1], "نaصAرAقuلءaءaںتuمU")  # «قُلَ آنتُمُۥٓ»: both hamzas back, the silat kept
+        self.assertEqual(w["2:268:8"][1], "لحiكمaتaفaقaدءUتiيa")  # «فَقَدُ اُوتِيَ»
 
     def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
         # 37:56 لَتُرْدِينِ: Warsh's ya is said only going on into the next ayah; stopping, it reads as Hafs.

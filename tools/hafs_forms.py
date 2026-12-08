@@ -42,26 +42,29 @@ RULES = {
 }
 
 
-def _edge_only(ws: str, hs: str, before: bool) -> str:
-    """A neighbour in the Hafs stretch: Warsh's sounds with only its change at the edge it shares with the judged word
-    undone (its end when it comes before, its start when after): naql joining the two («قَدَ اَفْلَحَ», «قُلْ
-    أَرَءَيْتُمْ», «لِيُرَوْا أَعْمَالَهُمْ»), so the naql is undone whole. Its changes away from that edge (the
-    hamza inside «لَلَاخِرَةَ» before «وَالُاولَىٰ», أرأيتم's ibdal and silat al-mim) stay Warsh's: each is judged on its
-    own word, and a reader who slips on one alone is caught (the user and the reviews, 2026-12-08)."""
-    if ws == hs:
+def _naql_join(prev_w: str, prev_h: str, next_w: str, next_h: str) -> bool:
+    """Whether naql joins two words: the second's hamza said in Hafs and not in Warsh, and the first word ending in a
+    vowel in Warsh (the hamza's, moved onto its last letter) where Hafs ends it on a consonant («قَدَ اَفْلَحَ», «قُلَ
+    اَرَيْتُمْ», «قُلَ آنتُمُۥٓ», «فَقَدُ اُوتِيَ», «لِيُرَوَاعْمَٰلَهُمْ»)."""
+    return (next_h[:1] == "ء" and next_w[:1] != "ء" and prev_w[-1:] in VOWELS and prev_w[-1:] != ""
+            and prev_h[-1:] not in VOWELS)
+
+
+def _neighbour(ws: str, hs: str, word_w: str, word_h: str, before: bool) -> str:
+    """A neighbour in the judged word's Hafs stretch: Warsh's sounds, with only a naql joining it to the word undone
+    (the vowel naql gave the word before taken off; the word after's Hafs start, its hamza and vowel, put back up to its
+    first consonant the two readings share), so a naql is undone whole and nothing else. The neighbour's own changes (the
+    hamza inside «لَلَاخِرَةَ» before «وَالُاولَىٰ», أرأيتم's ibdal and silat al-mim, a silat al-mim or a ya al-idafa
+    at its edge) stay Warsh's: each is judged on its own word, and a reader who slips on one alone is caught (the user
+    and the reviews, 2026-12-08)."""
+    if before:
+        return ws[:-1] if _naql_join(ws, hs, word_w, word_h) else ws
+    if not _naql_join(word_w, word_h, ws, hs):
         return ws
-    if not before:
-        return _edge_only(ws[::-1], hs[::-1], True)[::-1]
-    if ws[-1:] == hs[-1:]:  # the edge itself unchanged (ءَآنذَرْتَهُمْ after عَلَيْهِمُۥٓ: its first hamza is Warsh's too)
-        return ws
-    ops = difflib.SequenceMatcher(a=ws, b=hs, autojunk=False).get_opcodes()
-    cut = len(ops)  # the pieces taken from Hafs: those at the very end, before any sound alike
-    while cut and ops[cut - 1][0] != "equal":
-        cut -= 1
-    if cut == len(ops):
-        return ws
-    i1, j1 = ops[cut][1], ops[cut][3]
-    return ws[:i1] + hs[j1:]
+    for j in range(1, len(hs)):
+        if hs[j] not in VOWELS and hs[j] != "ء" and hs[j] in ws[:2]:
+            return hs[:j] + ws[ws.index(hs[j]):]
+    return hs
 
 
 def _skeleton(x: str) -> str:
@@ -142,8 +145,8 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
         for i in alt:
             span = [k for k in (i - 1, i, i + 1) if 0 <= k < len(w) and w[k]["ref"][1] == w[i]["ref"][1]]
             ws = "".join(w[k]["sounds"] for k in span)
-            hs = "".join(alt[i] if k == i else _edge_only(w[k]["sounds"], alt.get(k, ctx.get(k, w[k]["sounds"])), k < i)
-                         for k in span)
+            hs = "".join(alt[i] if k == i else _neighbour(w[k]["sounds"], alt.get(k, ctx.get(k, w[k]["sounds"])),
+                                                          w[i]["sounds"], alt[i], k < i) for k in span)
             if ws == hs:
                 continue
             _, a, n = w[i]["ref"]
