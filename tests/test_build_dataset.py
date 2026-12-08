@@ -5,7 +5,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
 import tempfile  # noqa: E402
-from build_dataset import cut_clips, hafs_clips, split_of, target, TEST_RECITERS  # noqa: E402
+from build_dataset import CUT, cut_clips, hafs_clips, split_of, target, TEST_RECITERS  # noqa: E402
 
 # Two words: «اِ۬لْحَمْدُ لِلهِ» as our reference writes them (sounds, word offsets, pausal forms).
 AYAH = {"s": 1, "a": 2, "w": ["اِ۬لْحَمْدُ", "لِلهِ", "رَبِّ"], "p": "ءaلحaمدu|لiلAهi|رaب", "o": [0, 9, 16],
@@ -49,6 +49,19 @@ class HafsRecitations(unittest.TestCase):
     def test_one_hafs_voice_is_held_out_to_measure_the_hafs_readings_caught(self):
         self.assertIn("hafs_minshawy", TEST_RECITERS)
         self.assertEqual(split_of("hafs_minshawy", "2:3"), "test")
+
+
+class QalunRecitations(unittest.TestCase):
+    def test_the_three_qalun_recitations_are_cut_clips_labeled_qalun(self):
+        # Al-Husary, Rajab and Al-Maghribi, one file per surah, cut into ayahs with Qalun's text.
+        for r in ("qalun_husary", "qalun_rajab", "qalun_maghribi"):
+            pattern, riwayah = CUT[r]
+            self.assertEqual(riwayah, "qalun")
+            self.assertIn(f"data/work/{r.replace('_', '-')}/s*/manifest.tsv", pattern)
+        self.assertEqual(CUT["sayed"][1], "warsh")
+
+    def test_one_qalun_voice_is_held_out(self):
+        self.assertEqual(split_of("qalun_maghribi", "2:3"), "test")
 
 
 class Splits(unittest.TestCase):

@@ -1,10 +1,10 @@
-"""The training set: every Warsh clip the engine passed (ok, or repeat: he went back over words), as 16 kHz mono FLAC,
+"""The training set: every Warsh, Qalun and Hafs clip the engine passed (ok, or repeat: he went back over words), as 16 kHz mono FLAC,
 with its target sounds in Tilawa's inventory (tilawa-atomic-v3, our reference's `p`), its reciter and split.
 
 Splits: whole reciters are held out for testing (design §4.4: scores on a voice never trained on); of the others, about
 2% of the ayahs check the training as it goes (dev), the rest train. Each clip's split is fixed by its name.
 
-Usage: python3 -I train/build_dataset.py OUT_DIR   (reads data/work/anoun, data/work/sayed and data/work/everyayah; writes
+Usage: python3 -I train/build_dataset.py OUT_DIR   (reads the cut recitations of CUT, data/work/everyayah and the Hafs sample; writes
 OUT_DIR/audio/RECITER/SSSAAA.flac and OUT_DIR/manifest.jsonl; resumes: clips already converted are kept)
 """
 import csv
@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEST_RECITERS = {"aljazaery", "hafs_minshawy"}
+TEST_RECITERS = {"aljazaery", "hafs_minshawy", "qalun_maghribi"}
 # Hafs, verse by verse (EveryAyah), labeled with Tilawa's Hafs reference: what was recited, never Warsh's text. So the
 # model keeps hearing a hamza or a madd that is said, and the app can tell a Hafs reading from a Warsh one.
 HAFS = {"hafs_husary": "Husary_128kbps", "hafs_alafasy": "Alafasy_128kbps", "hafs_minshawy": "Minshawy_Murattal_128kbps"}
@@ -52,7 +52,14 @@ def split_of(reciter, ayah, test=TEST_RECITERS):
     return "dev" if h % 50 == 0 else "train"
 
 
-CUT = {"anoun": "data/work/anoun/juz*/manifest.tsv", "sayed": "data/work/sayed/s*/manifest.tsv"}
+# Whole recitations cut into ayahs (spike/scripts/cut_juz.mjs, cut_surahs.sh): (manifests, the riwayah recited). Qalun's
+# three were cut with Qalun's text (REF=reference-qalun.json); each reads munfasil short and the plural mim without
+# silah, as our Qalun reference does.
+CUT = {"anoun": ("data/work/anoun/juz*/manifest.tsv", "warsh"), "sayed": ("data/work/sayed/s*/manifest.tsv", "warsh"),
+       "qalun_husary": ("data/work/qalun-husary/s*/manifest.tsv", "qalun"),
+       "qalun_rajab": ("data/work/qalun-rajab/s*/manifest.tsv", "qalun"),
+       "qalun_maghribi": ("data/work/qalun-maghribi/s*/manifest.tsv", "qalun")}
+QALUN_REF = os.path.join(ROOT, "out/tilawati-qalun/reference-qalun.json")
 
 
 def cut_clips(reciter, pattern):
@@ -71,9 +78,9 @@ def cut_clips(reciter, pattern):
 
 
 def clips():
-    """(reciter, ayah, source audio path, seconds, heard) for every clip passed ok or repeat."""
-    for reciter, pattern in CUT.items():
-        yield from cut_clips(reciter, os.path.join(ROOT, pattern))
+    """(reciter, ayah, source audio path, seconds, heard, riwayah) for every clip passed ok or repeat."""
+    for reciter, (pattern, riwayah) in CUT.items():
+        yield from ((*c, riwayah) for c in cut_clips(reciter, os.path.join(ROOT, pattern)))
     for reciter, folder in EVERYAYAH.items():
         path = os.path.join(ROOT, "data/work/everyayah", f"{reciter}.tsv")
         if not os.path.exists(path):
@@ -81,7 +88,7 @@ def clips():
         for r in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t"):
             if r["status"] in ("ok", "repeat"):
                 yield (reciter, r["ayah"], os.path.join(ROOT, "data/raw/everyayah-warsh", folder, r["file"]),
-                       float(r["seconds"]), r["heard"] if r["status"] == "repeat" else "")
+                       float(r["seconds"]), r["heard"] if r["status"] == "repeat" else "", "warsh")
 
 
 def hafs_clips(root=HAFS_DIR, reciters=HAFS):
@@ -104,7 +111,9 @@ def main():
     refs = {"warsh": ref}
     if os.path.exists(HAFS_REF):
         refs["hafs"] = {f"{x['s']}:{x['a']}": x for x in json.load(open(HAFS_REF, encoding="utf-8"))["ayahs"]}
-    every = [(*c, "warsh") for c in clips()]
+    if os.path.exists(QALUN_REF):
+        refs["qalun"] = {f"{x['s']}:{x['a']}": x for x in json.load(open(QALUN_REF, encoding="utf-8"))["ayahs"]}
+    every = list(clips())
     if "hafs" in refs:
         every += [(r, a, p, None, "", "hafs") for r, a, p in hafs_clips() if a in refs["hafs"]]
     rows, hours = [], {}
