@@ -98,12 +98,18 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
         w = surah_words(warsh, s, mushaf, table)
         h = surah_words(hafs, s, "hafs", table)
         alt = {}
+        # Every word read otherwise in Hafs, for the stretch around a listed word, even where the two number the ayahs
+        # differently: «لِيُرَوْا أَعْمَالَهُمْ» begins Warsh's 99:7 and goes on in Hafs's 99:6, and the Hafs stretch
+        # must read لِيُرَوْا without the fatha naql gives it in Warsh (the user's take, 2026-12-08).
+        ctx = {}
         sm = difflib.SequenceMatcher(a=[key(x["text"]) for x in w], b=[key(x["text"]) for x in h], autojunk=False)
         for op, i1, i2, j1, j2 in sm.get_opcodes():
             if op != "equal" and not (op == "replace" and i2 - i1 == j2 - j1):
                 continue
             for i, j in zip(range(i1, i2), range(j1, j2)):
                 a, b = w[i], h[j]
+                if a["sounds"] != b["sounds"] and not (a["last"] and a["sounds"].rstrip(VOWELS) == b["sounds"].rstrip(VOWELS)):
+                    ctx[i] = b["sounds"]
                 if a["sounds"] == b["sounds"] or a["first"] != b["first"] or a["last"] != b["last"]:
                     continue
                 # An ayah's last word: a vowel said only going on into the next ayah (Warsh's ya in لَتُرْدِينِ,
@@ -114,7 +120,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
         for i in alt:
             span = [k for k in (i - 1, i, i + 1) if 0 <= k < len(w) and w[k]["ref"][1] == w[i]["ref"][1]]
             ws = "".join(w[k]["sounds"] for k in span)
-            hs = "".join(alt.get(k, w[k]["sounds"]) for k in span)
+            hs = "".join(alt.get(k, ctx.get(k, w[k]["sounds"])) for k in span)
             if ws == hs:
                 continue
             _, a, n = w[i]["ref"]
