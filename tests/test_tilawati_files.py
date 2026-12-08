@@ -83,6 +83,17 @@ class Files(unittest.TestCase):
         self.assertIn("114:6", m["verses"])
         self.assertNotIn("50:1", m["verses"])
 
+    def test_the_athman_where_the_mushaf_marks_them(self):
+        # Each ۞ of the KFGQPC text starts an eighth of a hizb (Warsh is read by athman), and so does each juz': the
+        # first ayah of each, in order. Some eighths start at a surah's beginning, unmarked: not listed.
+        m = self.files["mushaf.json"]
+        index = {(v["surah"], v["ayah"]): i for i, v in enumerate(self.quran)}
+        self.assertEqual(m["athman"], sorted(set(m["athman"])))
+        self.assertTrue(set(m["juz"]) <= set(m["athman"]))
+        self.assertIn(index[(2, 25)], m["athman"])
+        self.assertNotIn(index[(2, 24)], m["athman"])
+        self.assertTrue(440 <= len(m["athman"]) <= 480, len(m["athman"]))
+
     def test_the_field_surahs_ayahs_and_words(self):
         f = self.files["field.json"]
         self.assertEqual(len(f["names"]), 114)

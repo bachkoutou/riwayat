@@ -7,7 +7,8 @@ For Qalun (Tilawati's third mushaf), the same files from the KFGQPC Qaloon text,
 Writes, in Tilawati's own shapes (its public/quran.json, quran-text.txt, mushaf.json, and a ref-v3 reference):
   quran.json            the KFGQPC Warsh text, Madani numbering, one entry per reference ayah
   quran-text.txt        the same text, one ayah a line
-  mushaf.json           the first ayah of each of the 604 pages and 30 juz of the Madinah Warsh mushaf
+  mushaf.json           the first ayah of each of the 604 pages and 30 juz of the Madinah Warsh mushaf, and of each
+                        eighth of a hizb it marks (۞)
   field.json            the surahs' names, their ayah counts and each ayah's word count
   reference-warsh.json  our reference, for today's model (tools/build_reference.py --all --tilawa --engine-basmala)
 
@@ -51,7 +52,7 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh") -> dic
     with open(warsh_path, encoding="utf-8") as f:
         rows = {(r["sura_no"], r["aya_no"]): r for r in json.load(f)}
     basmala = " ".join(ref["ayahs"][0]["w"])
-    quran, place = [], []
+    quran, place, athman = [], [], []
     for a in ref["ayahs"]:
         s, n = a["s"], a["a"]
         # al-Fatiha's ayahs moved by one for the basmala: its text row is the one before.
@@ -62,6 +63,8 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh") -> dic
         quran.append({"surah": s, "ayah": n, "text_uthmani": text, "text_clean": clean(text),
                       "surah_name": "سُورَةُ " + row["sura_name_ar"].strip(), "surah_name_en": row["sura_name_en"].strip()})
         place.append((_page(row), int(row["jozz"])))
+        if "\u06de" in row["aya_text"] and not (s == 1 and n == 1):
+            athman.append(len(quran) - 1)  # ۞: an eighth of a hizb starts in this ayah
     first = lambda values, v: bisect.bisect_left(values, v)  # noqa: E731
     pages = [p for p, _ in place]
     juz = [j for _, j in place]
@@ -69,6 +72,9 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh") -> dic
         "source": f"KFGQPC {TEXT_NAME[mushaf]} v10 (page and juz of each ayah)",
         "pages": [first(pages, p) for p in range(1, 605)],
         "juz": [first(juz, j) for j in range(1, 31)],
+        # The first ayah of each eighth of a hizb (thumn) the mushaf marks (۞), and of each juz' (Warsh and Qalun are
+        # read by athman). Eighths that start a surah are unmarked in the text: not listed.
+        "athman": sorted(set(athman) | {first(juz, j) for j in range(1, 31)}),
         "verses": {f"{v['surah']}:{v['ayah']}": v["text_uthmani"] for v, (p, _) in zip(quran, place)
                    if p in PRELOADED_PAGES},
     }
