@@ -37,8 +37,20 @@ case "$WHAT" in
     cp data/work/train/tilawa-v2-full-rebuilt.pt "$STAGE/code/"
     meta "$STAGE/code" riwayat-warsh-code "riwayat-warsh-code"
     push_dataset "$STAGE/code" riwayat-warsh-code ;;
+  qalun-data)
+    # Only the Qalun reciters' audio (but the test voice) and the whole manifest: the rest is in riwayat-warsh-data.
+    D="$STAGE/qalun-data"; rm -rf "$D"; mkdir -p "$D"
+    cp data/work/train/dataset/manifest.jsonl "$D/"
+    for R in data/work/train/dataset/audio/qalun_*; do
+      r=$(basename "$R"); [ "$r" = qalun_maghribi ] && continue
+      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset/audio && find "$r" -type f -print | cpio -pdl --quiet "../../../../../$D/audio-$r/audio")
+    done
+    meta "$D" riwayat-qalun-data "riwayat-qalun-data"
+    push_dataset "$D" riwayat-qalun-data ;;
   run|smoke|fresh)
-    NAME=riwayat-warsh-finetune; DATA=riwayat-warsh-data
+    # NAME: the notebook (riwayat-qalun-finetune for Qalun); FROM: the notebook whose best.pt a new training starts
+    # from (its first session only; later ones resume their own); EXTRA_DATA: one more dataset (riwayat-qalun-data).
+    NAME=${NAME:-riwayat-warsh-finetune}; DATA=riwayat-warsh-data
     rm -rf "$STAGE/kernel"; mkdir -p "$STAGE/kernel"
     if [ "$WHAT" = smoke ]; then
       NAME=riwayat-warsh-trial; DATA=riwayat-warsh-smoke
@@ -49,17 +61,19 @@ case "$WHAT" in
       printf 'import os\nos.environ["MAX_STEPS"] = "300"\n' > "$STAGE/kernel/run.py"
     fi
     # Settings for this run from the Mac's environment (MAX_CLIP_SECONDS, EPOCHS, BATCH_SECONDS, RECITERS), written into the notebook.
-    for V in MAX_CLIP_SECONDS EPOCHS BATCH_SECONDS RECITERS; do
+    [ -n "${EXTRA_DATA:-}" ] && export MANIFEST="$EXTRA_DATA"
+    for V in MAX_CLIP_SECONDS EPOCHS BATCH_SECONDS RECITERS MANIFEST; do
       eval "X=\${$V:-}"; [ -n "$X" ] && printf 'import os\nos.environ["%s"] = "%s"\n' "$V" "$X" >> "$STAGE/kernel/run.py"
     done
-    cat train/kaggle/run.py >> "$STAGE/kernel/run.py"   # (fresh: PREV stays empty, so nothing resumes)
-    PREV=""
-    if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""; fi
+    PREV=""   # (fresh: PREV stays empty, so nothing resumes)
+    if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""
+    elif [ "$WHAT" != smoke ] && [ -n "${FROM:-}" ]; then PREV="\"$USER/$FROM\""; printf 'import os\nos.environ["START_FROM_PREVIOUS"] = "1"\n' >> "$STAGE/kernel/run.py"; fi
+    cat train/kaggle/run.py >> "$STAGE/kernel/run.py"
     cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
 {"id": "$USER/$NAME", "title": "$NAME", "code_file": "run.py", "language": "python",
  "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "machine_shape": "${MACHINE:-NvidiaTeslaT4}",
- "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"], "kernel_sources": [$PREV]}
+ "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"${EXTRA_DATA:+, \"$USER/$EXTRA_DATA\"}], "kernel_sources": [$PREV]}
 JSON
     $K kernels push -p "$STAGE/kernel" ;;
-  *) echo "usage: push.sh USER data|code|run|fresh|smoke" >&2; exit 2 ;;
+  *) echo "usage: push.sh USER data|qalun-data|code|run|fresh|smoke" >&2; exit 2 ;;
 esac
