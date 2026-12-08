@@ -42,19 +42,20 @@ RULES = {
 }
 
 
-def _at_edge(ws: str, hs: str, before: bool, reach: int = 2) -> bool:
-    """Whether a neighbour's Hafs form differs from its Warsh one only at the edge it shares with the judged word (its
-    end when it comes before, its start when after): naql giving the word before a vowel («قَدَ اَفْلَحَ»,
-    «لِيُرَوْا أَعْمَالَهُمْ»). Then the Hafs stretch reads it the Hafs way; a change of its own (the hamza inside
-    «لَلَاخِرَةَ» before «وَالُاولَىٰ») is judged on its own word, and here it stays Warsh's (the user, 2026-12-08)."""
+def _at_edge(ws: str, hs: str, before: bool) -> bool:
+    """Whether a neighbour's change from Warsh to Hafs touches the edge it shares with the judged word (its end when it
+    comes before, its start when after): naql joining the two («قَدَ اَفْلَحَ», «قُلْ أَرَءَيْتُمْ», «لِيُرَوْا
+    أَعْمَالَهُمْ»), whatever else changes in it. Then the Hafs stretch reads it the Hafs way, so the naql is undone
+    whole (the review, 2026-12-08). A change of its own away from that edge (the hamza inside «لَلَاخِرَةَ» before
+    «وَالُاولَىٰ») is judged on its own word, and here it stays Warsh's (the user, 2026-12-08)."""
     if ws == hs:
         return True
-    if before:
-        n = 0
-        while n < min(len(ws), len(hs)) and ws[n] == hs[n]:
-            n += 1
-        return len(ws) - n <= reach and len(hs) - n <= reach
-    return _at_edge(ws[::-1], hs[::-1], True, reach)
+    if not before:
+        ws, hs = ws[::-1], hs[::-1]
+    same = 0  # the sounds alike from the shared edge inward
+    while same < min(len(ws), len(hs)) and ws[-1 - same] == hs[-1 - same]:
+        same += 1
+    return same <= 1
 
 
 def _skeleton(x: str) -> str:
@@ -146,7 +147,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
                 rule = "hamza"
             words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule]
     return {
-        "version": "hafs-forms-v1",
+        "version": "hafs-forms-v2",
         "source": f"KFGQPC {'Qaloon' if mushaf == 'qaloon' else 'Warsh'} and Hafs texts through the riwayat phonemizer: draft (tools/hafs_forms.py)",
         "rules": RULES,
         "words": words,

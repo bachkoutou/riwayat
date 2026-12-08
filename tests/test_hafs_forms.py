@@ -17,7 +17,7 @@ class HafsForms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
-                        INVENTORY, surahs=[1, 2, 6, 7, 18, 37, 91, 92, 99])
+                        INVENTORY, surahs=[1, 2, 6, 7, 10, 11, 18, 37, 91, 92, 99, 112])
         cls.words = cls.out["words"]
 
     def test_a_word_of_another_letter(self):
@@ -52,6 +52,15 @@ class HafsForms(unittest.TestCase):
         self.assertEqual(self.out["words"]["92:13:4"][:2], ["لaلAخiرaتaوaلUلA", "لaلAخiرaتaوaلءUلA"])
         self.assertEqual(self.out["words"]["92:13:3"][:2], ["لaنAلaلAخiرaتaوaلUلA", "لaنAلaلءAخiرaتaوaلUلA"])
 
+    def test_a_naql_between_two_words_is_undone_whole(self):
+        # The neighbour whose change touches the edge it shares with the word reads the Hafs way, whatever else changes
+        # in it (the review, 2026-12-08): «قُلْ أَرَءَيْتُمْ», «عَجَبًا أَنْ», «كُفُوًا أَحَدٌۢ», «كِتَٰبٌ أُحْكِمَتْ».
+        w = self.out["words"]
+        self.assertEqual(w["10:50:1"][:2], ["قuلaرAيتuمU", "قuلءaرaءaيتuم"])
+        self.assertEqual(w["10:2:3"][:2], ["لiنAسiعaجaبaنaنa", "لiنAسiعaجaبaنءaن"])
+        self.assertEqual(w["112:4:5"][:2], ["كuفuءaنaحaد", "كuفuوaنءaحaد"])
+        self.assertEqual(w["11:1:2"][:2], ["ءaلiفلAمرAكiتAبuنuحكiمaتA", "ءaلiفلAمرAكiتAبuنءuحكiمaت"])
+
     def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
         # 37:56 لَتُرْدِينِ: Warsh's ya is said only going on into the next ayah; stopping, it reads as Hafs.
         self.assertNotIn("37:56:5", self.words)
@@ -67,7 +76,7 @@ class HafsForms(unittest.TestCase):
         self.assertEqual(rule["18:71:7"], "ya-idafa")  # مَعِي / مَعِيَ: the ya opened in Hafs, not in Warsh
 
     def test_the_shape(self):
-        self.assertEqual(self.out["version"], "hafs-forms-v1")
+        self.assertEqual(self.out["version"], "hafs-forms-v2")  # v2: the narrower Hafs stretch (2026-12-08)
         for k, (w, h, word_w, word_h, rule) in self.words.items():
             self.assertIn(rule, self.out["rules"])
             self.assertIn(word_w, w)
