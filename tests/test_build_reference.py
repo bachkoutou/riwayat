@@ -45,6 +45,20 @@ class Build(unittest.TestCase):
         self.assertEqual(ref["inventory"]["id"], "tilawa-atomic-v3")
         self.check(ref)
 
+    def test_sample_for_the_taqlil_model(self):
+        # Tilawa's 38 sounds and taqlil (E, id 38): E kept, the short e and tasheel folded as before (2026-12-08).
+        ref = build(WARSH, INVENTORY, TILAWA_REF, sample=True, tilawa_inventory=True, taqlil=True)
+        inv = ref["inventory"]
+        self.assertEqual(inv["id"], "riwayat-taqlil-v1")
+        self.assertEqual((inv["size"], inv["vocab"][38]["char"], inv["compact_tokens"][-1]), (39, "E", "E"))
+        p = "".join(a["p"] for a in ref["ayahs"])
+        self.assertIn("E", p)
+        self.assertNotIn("e", p)
+        self.assertNotIn("ٴ", p)
+        self.check(ref)
+        today = build(WARSH, INVENTORY, TILAWA_REF, sample=True, tilawa_inventory=True)
+        self.assertEqual([a["p"].replace("E", "A") for a in ref["ayahs"]], [a["p"] for a in today["ayahs"]])
+
     def test_basmala_as_1_1_for_today_s_engine(self):  # the engine takes the basmala from 1:1 (tracker.js)
         ref = build(WARSH, INVENTORY, TILAWA_REF, sample=True, tilawa_inventory=True, engine_basmala=True)
         fatiha = [a for a in ref["ayahs"] if a["s"] == 1]

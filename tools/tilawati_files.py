@@ -46,9 +46,10 @@ TILAWATI_NAME = {"warsh": "warsh", "qaloon": "qalun"}
 TEXT_NAME = {"warsh": "Warsh", "qaloon": "Qaloon"}
 
 
-def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh") -> dict:
+def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh", taqlil=False) -> dict:
+    """taqlil: the reference keeps taqlil (E), for training the taqlil model; the app's files stay without it."""
     ref = build_reference(warsh_path, inventory_path, tilawa_ref_path, sample=False, tilawa_inventory=True,
-                          engine_basmala=True, mushaf=mushaf)
+                          engine_basmala=True, mushaf=mushaf, taqlil=taqlil)
     with open(warsh_path, encoding="utf-8") as f:
         rows = {(r["sura_no"], r["aya_no"]): r for r in json.load(f)}
     basmala = " ".join(ref["ayahs"][0]["w"])
@@ -90,8 +91,8 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, mushaf="warsh") -> dic
             "mushaf.json": pages_and_juz, "field.json": field, f"reference-{TILAWATI_NAME[mushaf]}.json": ref}
 
 
-def main(warsh_path, inventory_path, tilawa_ref_path, out_dir, mushaf="warsh"):
-    files = build(warsh_path, inventory_path, tilawa_ref_path, mushaf=mushaf)
+def main(warsh_path, inventory_path, tilawa_ref_path, out_dir, mushaf="warsh", taqlil=False):
+    files = build(warsh_path, inventory_path, tilawa_ref_path, mushaf=mushaf, taqlil=taqlil)
     os.makedirs(out_dir, exist_ok=True)
     for name, data in files.items():
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
@@ -104,4 +105,5 @@ def main(warsh_path, inventory_path, tilawa_ref_path, out_dir, mushaf="warsh"):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(*args[:4], mushaf=next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--mushaf=")), "warsh"))
+    main(*args[:4], mushaf=next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--mushaf=")), "warsh"),
+         taqlil="--taqlil" in sys.argv)

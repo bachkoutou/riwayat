@@ -5,11 +5,20 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
 import tempfile  # noqa: E402
-from build_dataset import CUT, cut_clips, hafs_clips, split_of, target, TEST_RECITERS  # noqa: E402
+from build_dataset import CUT, cut_clips, hafs_clips, ref_paths, split_of, target, TEST_RECITERS  # noqa: E402
 
 # Two words: «اِ۬لْحَمْدُ لِلهِ» as our reference writes them (sounds, word offsets, pausal forms).
 AYAH = {"s": 1, "a": 2, "w": ["اِ۬لْحَمْدُ", "لِلهِ", "رَبِّ"], "p": "ءaلحaمدu|لiلAهi|رaب", "o": [0, 9, 16],
         "waqf": [["ءaلحaمد"], ["لiلAه"], ["رaب"]]}
+
+
+class References(unittest.TestCase):
+    def test_the_taqlil_dataset_reads_the_taqlil_references_hafs_s_unchanged(self):
+        today, taqlil = ref_paths(False), ref_paths(True)
+        self.assertTrue(today["warsh"].endswith("out/tilawati-warsh/reference-warsh.json"))
+        self.assertTrue(taqlil["warsh"].endswith("out/taqlil-warsh/reference-warsh.json"))
+        self.assertTrue(taqlil["qalun"].endswith("out/taqlil-qalun/reference-qalun.json"))
+        self.assertEqual(today["hafs"], taqlil["hafs"])
 
 
 class Targets(unittest.TestCase):

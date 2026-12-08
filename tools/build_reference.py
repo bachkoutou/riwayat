@@ -8,6 +8,7 @@ Usage: python3 -I tools/build_reference.py TEXT_JSON INVENTORY_JSON TILAWA_REF_J
              27:30) as 1:1 and its ayahs move by one, as in Hafs. Not for training (Madani count: no basmala ayah).
   --tilawa   use Tilawa's inventory, each new sound replaced by its nearest old one, so today's model can be run
              with it (task 1.11); without it, the inventory riwayat-warsh-v0 (for training)
+  --taqlil   with --tilawa: Tilawa's sounds and taqlil (E), for the taqlil model (riwayat-taqlil-v1)
 
   --mushaf   warsh (default) or qaloon: the riwayah's rules and text
 
@@ -48,8 +49,21 @@ def to_tilawa(entry: dict, mapping: dict) -> dict:
     return out
 
 
+TAQLIL = "E"  # the one new sound the taqlil model learns (docs/plans/2026-12-08-taqlil.md)
+
+
+def taqlil_inventory(tilawa_inv: dict, ours: dict) -> dict:
+    """Tilawa's 38 sounds, ids unchanged, then taqlil (E, id 38): the taqlil model's inventory."""
+    new = next(v for v in ours["vocab"] if v["char"] == TAQLIL)
+    vocab = [dict(v) for v in tilawa_inv["vocab"]] + [{**new, "id": len(tilawa_inv["vocab"])}]
+    return {"id": "riwayat-taqlil-v1", "size": len(vocab),
+            "extends": {"id": tilawa_inv["id"], "size": tilawa_inv["size"],
+                        "credit": "Tilawa (@tilawa/core, MIT); its reference is built with quran-transcript (MIT)"},
+            "vocab": vocab, "compact_tokens": tilawa_inv["compact_tokens"] + TAQLIL}
+
+
 def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_inventory=False,
-          engine_basmala=False, mushaf="warsh") -> dict:
+          engine_basmala=False, mushaf="warsh", taqlil=False) -> dict:
     with open(inventory_path, encoding="utf-8") as f:
         ours = json.load(f)
     with open(tilawa_ref_path, encoding="utf-8") as f:
@@ -65,8 +79,9 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_in
         entries.insert(next(i for i, e in enumerate(entries) if e["s"] == 1), basmala)
     if tilawa_inventory:
         old = ours["extends"]["size"]
-        mapping = {v["char"]: v["nearest"] for v in ours["vocab"][old:]}
+        mapping = {v["char"]: v["nearest"] for v in ours["vocab"][old:] if not (taqlil and v["char"] == TAQLIL)}
         entries = [to_tilawa(e, mapping) for e in entries]
+    inventory = (taqlil_inventory(tilawa["inventory"], ours) if taqlil else tilawa["inventory"]) if tilawa_inventory else ours
     schema = json.loads(json.dumps(tilawa["aux_schema"]))
     schema["madd"] = dict(MADD_CLASSES)
     return {
@@ -74,7 +89,7 @@ def build(warsh_path, inventory_path, tilawa_ref_path, *, sample=True, tilawa_in
         "license": "none found; published with credit to KFGQPC (the user's decision, 2026-12-03)",
         "source": f"KFGQPC {TEXT_NAME[mushaf]} text (quran-data-kfgqpc @281dbbe) through the riwayat phonemizer: draft",
         "profile": PROFILES[mushaf],
-        "inventory": tilawa["inventory"] if tilawa_inventory else ours,
+        "inventory": inventory,
         "aux_schema": schema,
         "ayahs": entries,
     }
@@ -84,6 +99,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     mushaf = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--mushaf=")), "warsh")
     ref = build(*args[:3], sample="--all" not in sys.argv, tilawa_inventory="--tilawa" in sys.argv,
+                taqlil="--taqlil" in sys.argv,
                 engine_basmala="--engine-basmala" in sys.argv, mushaf=mushaf)
     with open(args[3], "w", encoding="utf-8") as f:
         json.dump(ref, f, ensure_ascii=False, separators=(",", ":"))

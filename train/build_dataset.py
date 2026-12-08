@@ -4,7 +4,7 @@ with its target sounds in Tilawa's inventory (tilawa-atomic-v3, our reference's 
 Splits: whole reciters are held out for testing (design §4.4: scores on a voice never trained on); of the others, about
 2% of the ayahs check the training as it goes (dev), the rest train. Each clip's split is fixed by its name.
 
-Usage: python3 -I train/build_dataset.py OUT_DIR   (reads the cut recitations of CUT, data/work/everyayah and the Hafs sample; writes
+Usage: python3 -I train/build_dataset.py OUT_DIR [--taqlil]   (--taqlil: targets keep taqlil, see ref_paths; reads the cut recitations of CUT, data/work/everyayah and the Hafs sample; writes
 OUT_DIR/audio/RECITER/SSSAAA.flac and OUT_DIR/manifest.jsonl; resumes: clips already converted are kept)
 """
 import csv
@@ -62,6 +62,14 @@ CUT = {"anoun": ("data/work/anoun/juz*/manifest.tsv", "warsh"), "sayed": ("data/
 QALUN_REF = os.path.join(ROOT, "out/tilawati-qalun/reference-qalun.json")
 
 
+def ref_paths(taqlil: bool) -> dict:
+    """Each riwayah's reference: the app's (Tilawa's 38 sounds), or with --taqlil the ones keeping taqlil (E), written by
+    `tools/tilawati_files.py ... out/taqlil-warsh --taqlil` (and out/taqlil-qalun); Hafs's is Tilawa's either way."""
+    d = "taqlil" if taqlil else "tilawati"
+    return {"warsh": os.path.join(ROOT, f"out/{d}-warsh/reference-warsh.json"),
+            "qalun": os.path.join(ROOT, f"out/{d}-qalun/reference-qalun.json") if taqlil else QALUN_REF, "hafs": HAFS_REF}
+
+
 def cut_clips(reciter, pattern):
     """A recitation cut into ayahs (folders of SSSAAA.wav and their manifest): each ayah passed ok or repeat, once,
     the clean take before one where he went back."""
@@ -107,12 +115,12 @@ def seconds_of(path):
 
 def main():
     out = sys.argv[1]
-    ref = {f"{x['s']}:{x['a']}": x for x in json.load(open(os.path.join(ROOT, "out/tilawati-warsh/reference-warsh.json"), encoding="utf-8"))["ayahs"]}
-    refs = {"warsh": ref}
-    if os.path.exists(HAFS_REF):
-        refs["hafs"] = {f"{x['s']}:{x['a']}": x for x in json.load(open(HAFS_REF, encoding="utf-8"))["ayahs"]}
-    if os.path.exists(QALUN_REF):
-        refs["qalun"] = {f"{x['s']}:{x['a']}": x for x in json.load(open(QALUN_REF, encoding="utf-8"))["ayahs"]}
+    paths = ref_paths("--taqlil" in sys.argv)
+    load = lambda p: {f"{x['s']}:{x['a']}": x for x in json.load(open(p, encoding="utf-8"))["ayahs"]}  # noqa: E731
+    refs = {"warsh": load(paths["warsh"])}
+    for r in ("hafs", "qalun"):
+        if os.path.exists(paths[r]):
+            refs[r] = load(paths[r])
     every = list(clips())
     if "hafs" in refs:
         every += [(r, a, p, None, "", "hafs") for r, a, p in hafs_clips() if a in refs["hafs"]]

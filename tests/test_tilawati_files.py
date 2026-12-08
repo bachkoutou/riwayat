@@ -147,5 +147,16 @@ class QalunFiles(unittest.TestCase):
             self.assertLessEqual(set(a["p"]) - {"|"}, tokens, (a["s"], a["a"]))
 
 
+
+@unittest.skipUnless(all(map(os.path.exists, (WARSH, TILAWA_REF))), "texts or Tilawa not installed")
+class TaqlilFiles(unittest.TestCase):
+    def test_the_taqlil_reference_keeps_taqlil_and_the_rest_as_today(self):
+        # For training the taqlil model (docs/plans/2026-12-08-taqlil.md): the same files, the reference with E.
+        today = build(WARSH, INVENTORY, TILAWA_REF)["reference-warsh.json"]
+        ref = build(WARSH, INVENTORY, TILAWA_REF, taqlil=True)["reference-warsh.json"]
+        self.assertEqual(ref["inventory"]["id"], "riwayat-taqlil-v1")
+        self.assertEqual(sum(a["p"].count("E") for a in ref["ayahs"]), 1855)
+        self.assertEqual([a["p"].replace("E", "A") for a in ref["ayahs"]], [a["p"] for a in today["ayahs"]])
+
 if __name__ == "__main__":
     unittest.main()
