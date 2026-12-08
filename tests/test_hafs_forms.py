@@ -66,5 +66,29 @@ class HafsForms(unittest.TestCase):
             self.assertNotIn("|", w + h)
 
 
+class QalunHafsForms(unittest.TestCase):
+    """The same for Qalun's mushaf (--mushaf=qaloon): its words Hafs reads differently."""
+    @classmethod
+    def setUpClass(cls):
+        cls.out = build(os.path.join(KFGQPC, "QaloonData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
+                        INVENTORY, surahs=[1, 2, 91], mushaf="qaloon")
+        cls.words = cls.out["words"]
+
+    def test_qalun_reads_malik_and_fala_as_warsh_does(self):
+        self.assertEqual(self.words["1:4:1"][:2], ["مaلiكiيaومi", "مAلiكiيaومi"])
+        self.assertEqual(self.words["91:15:1"][4], "farsh")
+
+    def test_what_qalun_reads_as_hafs_is_not_listed(self):
+        # يُؤْمِنُونَ keeps its hamza in Qalun, and the plural mim is read without silah in Qalun's mushaf.
+        self.assertFalse(any(k.startswith("2:2:") and v[4] == "ibdal" for k, v in self.words.items()))
+        self.assertFalse(any(v[4] == "silat-mim" for v in self.words.values()))
+
+    def test_a_hamza_qalun_reads_otherwise_is_named_al_hamz_never_naql(self):
+        # Qalun has no naql (but آلْآن): a hamza difference (2:61 الصَّابِينَ, Hafs ٱلصَّٰبِـِٔينَ) is الهمز.
+        rules = {v[4] for v in self.words.values()}
+        self.assertNotIn("naql", rules)
+        self.assertIn("hamza", rules)
+
+
 if __name__ == "__main__":
     unittest.main()

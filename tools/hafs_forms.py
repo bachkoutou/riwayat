@@ -5,7 +5,8 @@ ways (shown to the reciter: heard «وَلَا» for «فَلَا»), and the ru
 stretch both ways and turns the word red when the Hafs way was clearly heard (فَلَا يَخَافُ read وَلَا, مَلِكِ read
 مَالِكِ, يُومِنُونَ read يُؤْمِنُونَ).
 
-Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JSON
+Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JSON [--mushaf=qaloon]
+(Qalun: its text QaloonData_v10.json for WARSH_JSON, and --mushaf=qaloon.)
 
 How: each surah is read ayah by ayah in both texts (the same phonemizer, each text with its own rules); the words are
 lined up across the texts by their letters, as in tools/differences.py. Left out: words where an ayah starts or ends in
@@ -86,7 +87,7 @@ def surah_words(ayahs, s, mushaf, table):
     return out
 
 
-def build(warsh_path, hafs_path, inventory_path, *, surahs=None) -> dict:
+def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh") -> dict:
     with open(inventory_path, encoding="utf-8") as f:
         inv = json.load(f)
     old = inv["extends"]["size"]
@@ -94,7 +95,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None) -> dict:
     warsh, hafs = load_kfgqpc(warsh_path), load_kfgqpc(hafs_path)
     words = {}
     for s in surahs or range(1, 115):
-        w = surah_words(warsh, s, "warsh", table)
+        w = surah_words(warsh, s, mushaf, table)
         h = surah_words(hafs, s, "hafs", table)
         alt = {}
         sm = difflib.SequenceMatcher(a=[key(x["text"]) for x in w], b=[key(x["text"]) for x in h], autojunk=False)
@@ -118,21 +119,24 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None) -> dict:
                 continue
             _, a, n = w[i]["ref"]
             nxt = (w[i + 1]["sounds"], alt[i + 1]) if i + 1 in alt and w[i + 1]["ref"][1] == w[i]["ref"][1] else None
-            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule_of(w[i]["sounds"], alt[i], w[i]["rules"], nxt)]
+            rule = rule_of(w[i]["sounds"], alt[i], w[i]["rules"], nxt)
+            if mushaf == "qaloon" and rule == "naql":  # Qalun has no naql (but آلْآن): a hamza read otherwise
+                rule = "hamza"
+            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule]
     return {
         "version": "hafs-forms-v1",
-        "source": "KFGQPC Warsh and Hafs texts through the riwayat phonemizer: draft (tools/hafs_forms.py)",
+        "source": f"KFGQPC {'Qaloon' if mushaf == 'qaloon' else 'Warsh'} and Hafs texts through the riwayat phonemizer: draft (tools/hafs_forms.py)",
         "rules": RULES,
         "words": words,
     }
 
 
-def main(warsh_path, hafs_path, inventory_path, out_path):
-    out = build(warsh_path, hafs_path, inventory_path)
+def main(warsh_path, hafs_path, inventory_path, out_path, mushaf="warsh"):
+    out = build(warsh_path, hafs_path, inventory_path, mushaf=mushaf)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(out['words'])} words read differently in Hafs -> {out_path}")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:5], *(a.split("=", 1)[1] for a in sys.argv[5:] if a.startswith("--mushaf=")))
