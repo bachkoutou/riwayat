@@ -69,10 +69,11 @@ case "$WHAT" in
     if [ "$WHAT" = run ] && $K kernels status "$USER/$NAME" >/dev/null 2>&1; then PREV="\"$USER/$NAME\""
     elif [ "$WHAT" != smoke ] && [ -n "${FROM:-}" ]; then PREV="\"$USER/$FROM\""; printf 'import os\nos.environ["START_FROM_PREVIOUS"] = "1"\n' >> "$STAGE/kernel/run.py"; fi
     cat train/kaggle/run.py >> "$STAGE/kernel/run.py"
+    EXTRA=""; [ -n "${EXTRA_DATA:-}" ] && EXTRA=", \"$USER/$EXTRA_DATA\""   # (quoted here: a heredoc keeps the backslashes)
     cat > "$STAGE/kernel/kernel-metadata.json" <<JSON
 {"id": "$USER/$NAME", "title": "$NAME", "code_file": "run.py", "language": "python",
  "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": false, "machine_shape": "${MACHINE:-NvidiaTeslaT4}",
- "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"${EXTRA_DATA:+, \"$USER/$EXTRA_DATA\"}], "kernel_sources": [$PREV]}
+ "dataset_sources": ["$USER/$DATA", "$USER/riwayat-warsh-code"$EXTRA], "kernel_sources": [$PREV]}
 JSON
     $K kernels push -p "$STAGE/kernel" ;;
   *) echo "usage: push.sh USER data|qalun-data|code|run|fresh|smoke" >&2; exit 2 ;;
