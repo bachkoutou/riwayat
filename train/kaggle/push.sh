@@ -12,6 +12,7 @@ set -eu
 USER="$1"; WHAT="$2"
 K=.venv-train/bin/kaggle
 STAGE=data/work/kaggle
+ROOT=$(pwd)   # absolute: data/work may link to an external disk, where ../.. would climb that disk
 meta() { # dir id title
   printf '{"title": "%s", "id": "%s/%s", "licenses": [{"name": "other"}]}\n' "$3" "$USER" "$2" > "$1/dataset-metadata.json"
 }
@@ -27,7 +28,7 @@ case "$WHAT" in
     cp data/work/train/dataset/manifest.jsonl "$D/"
     for R in data/work/train/dataset/audio/*; do
       r=$(basename "$R"); [ "$r" = aljazaery ] && continue
-      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset/audio && find "$r" -type f -print | cpio -pdl --quiet "../../../../../$D/audio-$r/audio")
+      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset/audio && find "$r" -type f -print | cpio -pdl --quiet "$ROOT/$D/audio-$r/audio")
     done
     meta "$D" riwayat-warsh-data "riwayat-warsh-data"
     push_dataset "$D" riwayat-warsh-data ;;
@@ -43,7 +44,7 @@ case "$WHAT" in
     cp data/work/train/dataset/manifest.jsonl "$D/"
     for R in data/work/train/dataset/audio/qalun_*; do
       r=$(basename "$R"); [ "$r" = qalun_maghribi ] && continue
-      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset/audio && find "$r" -type f -print | cpio -pdl --quiet "../../../../../$D/audio-$r/audio")
+      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset/audio && find "$r" -type f -print | cpio -pdl --quiet "$ROOT/$D/audio-$r/audio")
     done
     meta "$D" riwayat-qalun-data "riwayat-qalun-data"
     push_dataset "$D" riwayat-qalun-data ;;
