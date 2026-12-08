@@ -5,7 +5,8 @@ ways (shown to the reciter: heard «وَلَا» for «فَلَا»), and the ru
 stretch both ways and turns the word red when the Hafs way was clearly heard (فَلَا يَخَافُ read وَلَا, مَلِكِ read
 مَالِكِ, يُومِنُونَ read يُؤْمِنُونَ).
 
-Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JSON [--mushaf=qaloon]
+Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JSON [--mushaf=qaloon] [--side=hafs]
+(--side=hafs: the mirror list for the Hafs mushaf, warsh-forms.json: a Hafs word read the Warsh way.)
 (Qalun: its text QaloonData_v10.json for WARSH_JSON, and --mushaf=qaloon.)
 
 How: each surah is read ayah by ayah in both texts (the same phonemizer, each text with its own rules); the words are
@@ -112,7 +113,9 @@ def surah_words(ayahs, s, mushaf, table):
     return out
 
 
-def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh") -> dict:
+def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh", side="warsh") -> dict:
+    """side="hafs": the mirror list, for the Hafs mushaf: keyed by Hafs's numbering, each entry's two stretches and two
+    words swapped (Hafs, what is right there, first; Warsh second), so the app flags a Hafs word read the Warsh way."""
     with open(inventory_path, encoding="utf-8") as f:
         inv = json.load(f)
     old = inv["extends"]["size"]
@@ -122,7 +125,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
     for s in surahs or range(1, 115):
         w = surah_words(warsh, s, mushaf, table)
         h = surah_words(hafs, s, "hafs", table)
-        alt = {}
+        alt, href = {}, {}
         # Every word read otherwise in Hafs, for the stretch around a listed word, even where the two number the ayahs
         # differently: «لِيُرَوْا أَعْمَالَهُمْ» begins Warsh's 99:7 and goes on in Hafs's 99:6, and the Hafs stretch
         # must read لِيُرَوْا without the fatha naql gives it in Warsh (the user's take, 2026-12-08).
@@ -142,6 +145,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
                 if a["last"] and a["sounds"].rstrip(VOWELS) == b["sounds"].rstrip(VOWELS):
                     continue
                 alt[i] = b["sounds"]
+                href[i] = b["ref"]
         for i in alt:
             span = [k for k in (i - 1, i, i + 1) if 0 <= k < len(w) and w[k]["ref"][1] == w[i]["ref"][1]]
             ws = "".join(w[k]["sounds"] for k in span)
@@ -154,7 +158,11 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
             rule = rule_of(w[i]["sounds"], alt[i], w[i]["rules"], nxt)
             if mushaf == "qaloon" and rule == "naql":  # Qalun has no naql (but آلْآن): a hamza read otherwise
                 rule = "hamza"
-            words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule]
+            if side == "hafs":
+                _, ha, hn = href[i]
+                words[f"{s}:{ha}:{hn}"] = [hs, ws, alt[i], w[i]["sounds"], rule]
+            else:
+                words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule]
     return {
         "version": "hafs-forms-v2",
         "source": f"KFGQPC {'Qaloon' if mushaf == 'qaloon' else 'Warsh'} and Hafs texts through the riwayat phonemizer: draft (tools/hafs_forms.py)",
@@ -163,12 +171,13 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
     }
 
 
-def main(warsh_path, hafs_path, inventory_path, out_path, mushaf="warsh"):
-    out = build(warsh_path, hafs_path, inventory_path, mushaf=mushaf)
+def main(warsh_path, hafs_path, inventory_path, out_path, mushaf="warsh", side="warsh"):
+    out = build(warsh_path, hafs_path, inventory_path, mushaf=mushaf, side=side)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(out['words'])} words read differently in Hafs -> {out_path}")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5], *(a.split("=", 1)[1] for a in sys.argv[5:] if a.startswith("--mushaf=")))
+    opts = dict(a[2:].split("=", 1) for a in sys.argv[5:] if a.startswith("--") and "=" in a)
+    main(*sys.argv[1:5], **{k: v for k, v in opts.items() if k in ("mushaf", "side")})

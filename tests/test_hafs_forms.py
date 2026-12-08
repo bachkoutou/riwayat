@@ -117,3 +117,25 @@ class QalunHafsForms(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WarshFormsForHafs(unittest.TestCase):
+    """The mirror list, for the Hafs mushaf: each Hafs word Warsh reads differently, keyed by Hafs's numbering, the Hafs
+    stretch first (what is right there) and the Warsh one second (the user's take, 2026-12-08: on Hafs, مِنَ لَمْرِ
+    read the Warsh way passed)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.words = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
+                          INVENTORY, surahs=[1, 2, 45], side="hafs")["words"]
+
+    def test_a_naql_keyed_by_hafs_numbering(self):
+        # Hafs 45:18 مِنَ ٱلْأَمْرِ is Warsh's 45:17.
+        self.assertEqual(self.words["45:18:6"], ["مiنaلءaمرiفaتaبiعهA", "مiنaلaمرiفaتaبiعهA", "لءaمرi", "لaمرi", "naql"])
+
+    def test_the_fatiha_keeps_hafs_numbering(self):
+        self.assertEqual(self.words["1:4:1"][:2], ["مAلiكiيaومi", "مaلiكiيaومi"])
+
+    def test_a_hamza_said_in_hafs(self):
+        # 2:3 يُؤْمِنُونَ (Warsh يُومِنُونَ).
+        self.assertEqual(self.words["2:3:2"][2:], ["يuءمiنUنa", "يuومiنUنa", "ibdal"])
