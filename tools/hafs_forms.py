@@ -42,20 +42,26 @@ RULES = {
 }
 
 
-def _at_edge(ws: str, hs: str, before: bool) -> bool:
-    """Whether a neighbour's change from Warsh to Hafs touches the edge it shares with the judged word (its end when it
-    comes before, its start when after): naql joining the two («قَدَ اَفْلَحَ», «قُلْ أَرَءَيْتُمْ», «لِيُرَوْا
-    أَعْمَالَهُمْ»), whatever else changes in it. Then the Hafs stretch reads it the Hafs way, so the naql is undone
-    whole (the review, 2026-12-08). A change of its own away from that edge (the hamza inside «لَلَاخِرَةَ» before
-    «وَالُاولَىٰ») is judged on its own word, and here it stays Warsh's (the user, 2026-12-08)."""
+def _edge_only(ws: str, hs: str, before: bool) -> str:
+    """A neighbour in the Hafs stretch: Warsh's sounds with only its change at the edge it shares with the judged word
+    undone (its end when it comes before, its start when after): naql joining the two («قَدَ اَفْلَحَ», «قُلْ
+    أَرَءَيْتُمْ», «لِيُرَوْا أَعْمَالَهُمْ»), so the naql is undone whole. Its changes away from that edge (the
+    hamza inside «لَلَاخِرَةَ» before «وَالُاولَىٰ», أرأيتم's ibdal and silat al-mim) stay Warsh's: each is judged on its
+    own word, and a reader who slips on one alone is caught (the user and the reviews, 2026-12-08)."""
     if ws == hs:
-        return True
+        return ws
     if not before:
-        ws, hs = ws[::-1], hs[::-1]
-    same = 0  # the sounds alike from the shared edge inward
-    while same < min(len(ws), len(hs)) and ws[-1 - same] == hs[-1 - same]:
-        same += 1
-    return same <= 1
+        return _edge_only(ws[::-1], hs[::-1], True)[::-1]
+    if ws[-1:] == hs[-1:]:  # the edge itself unchanged (ءَآنذَرْتَهُمْ after عَلَيْهِمُۥٓ: its first hamza is Warsh's too)
+        return ws
+    ops = difflib.SequenceMatcher(a=ws, b=hs, autojunk=False).get_opcodes()
+    cut = len(ops)  # the pieces taken from Hafs: those at the very end, before any sound alike
+    while cut and ops[cut - 1][0] != "equal":
+        cut -= 1
+    if cut == len(ops):
+        return ws
+    i1, j1 = ops[cut][1], ops[cut][3]
+    return ws[:i1] + hs[j1:]
 
 
 def _skeleton(x: str) -> str:
@@ -136,8 +142,8 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
         for i in alt:
             span = [k for k in (i - 1, i, i + 1) if 0 <= k < len(w) and w[k]["ref"][1] == w[i]["ref"][1]]
             ws = "".join(w[k]["sounds"] for k in span)
-            hs = "".join(w[k]["sounds"] if k != i and not _at_edge(w[k]["sounds"], alt.get(k, ctx.get(k, w[k]["sounds"])), k < i)
-                         else alt.get(k, ctx.get(k, w[k]["sounds"])) for k in span)
+            hs = "".join(alt[i] if k == i else _edge_only(w[k]["sounds"], alt.get(k, ctx.get(k, w[k]["sounds"])), k < i)
+                         for k in span)
             if ws == hs:
                 continue
             _, a, n = w[i]["ref"]

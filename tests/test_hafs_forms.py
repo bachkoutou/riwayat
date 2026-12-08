@@ -52,14 +52,15 @@ class HafsForms(unittest.TestCase):
         self.assertEqual(self.out["words"]["92:13:4"][:2], ["لaلAخiرaتaوaلUلA", "لaلAخiرaتaوaلءUلA"])
         self.assertEqual(self.out["words"]["92:13:3"][:2], ["لaنAلaلAخiرaتaوaلUلA", "لaنAلaلءAخiرaتaوaلUلA"])
 
-    def test_a_naql_between_two_words_is_undone_whole(self):
-        # The neighbour whose change touches the edge it shares with the word reads the Hafs way, whatever else changes
-        # in it (the review, 2026-12-08): «قُلْ أَرَءَيْتُمْ», «عَجَبًا أَنْ», «كُفُوًا أَحَدٌۢ», «كِتَٰبٌ أُحْكِمَتْ».
+    def test_a_naql_between_two_words_is_undone_whole_and_only_it(self):
+        # The neighbour's piece at the edge it shares with the word reads the Hafs way (the naql undone whole), the rest
+        # of it stays Warsh's: its own change (أرأيتم's ibdal and silat al-mim, كفؤا's hamza) is judged on its own word
+        # (the reviews, 2026-12-08).
         w = self.out["words"]
-        self.assertEqual(w["10:50:1"][:2], ["قuلaرAيتuمU", "قuلءaرaءaيتuم"])
-        self.assertEqual(w["10:2:3"][:2], ["لiنAسiعaجaبaنaنa", "لiنAسiعaجaبaنءaن"])
-        self.assertEqual(w["112:4:5"][:2], ["كuفuءaنaحaد", "كuفuوaنءaحaد"])
-        self.assertEqual(w["11:1:2"][:2], ["ءaلiفلAمرAكiتAبuنuحكiمaتA", "ءaلiفلAمرAكiتAبuنءuحكiمaت"])
+        self.assertEqual(w["10:50:1"][:2], ["قuلaرAيتuمU", "قuلءaرAيتuمU"])
+        self.assertEqual(w["112:4:5"][:2], ["كuفuءaنaحaد", "كuفuءaنءaحaد"])
+        self.assertEqual(w["92:13:4"][:2], ["لaلAخiرaتaوaلUلA", "لaلAخiرaتaوaلءUلA"])
+        self.assertEqual(w["2:5:5"][1], "سaوAءuنعaلaيهiمءAںذaرتaهuمU")  # the next word's edge unchanged: all Warsh's
 
     def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
         # 37:56 لَتُرْدِينِ: Warsh's ya is said only going on into the next ayah; stopping, it reads as Hafs.
