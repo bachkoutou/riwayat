@@ -17,7 +17,7 @@ class HafsForms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.out = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
-                        INVENTORY, surahs=[1, 2, 6, 7, 18, 37, 91, 99])
+                        INVENTORY, surahs=[1, 2, 6, 7, 18, 37, 91, 92, 99])
         cls.words = cls.out["words"]
 
     def test_a_word_of_another_letter(self):
@@ -45,6 +45,12 @@ class HafsForms(unittest.TestCase):
         # «لِيُرَوْا أَعْمَالَهُمْ»: Warsh's 99:7 begins there, Hafs's 99:6 goes on. The word before took the fatha of
         # naql in Warsh (لِيُرَوَ); read the Hafs way it has none (the user's take, 2026-12-08: never caught).
         self.assertEqual(self.out["words"]["99:7:2"][:2], ["لiيuرaوaعمAلaهuم", "لiيuرaوءaعمAلaهuم"])
+
+    def test_a_neighbour_with_a_change_of_its_own_keeps_its_warsh_form(self):
+        # «لَلَاخِرَةَ وَالُاولَىٰ» (92:13): each has its own naql, judged on its own. The Hafs stretch of والأولى puts
+        # back only its own hamza: read with للآخرة right and والأولى the Hafs way, the reader is caught (the user, 2026-12-08).
+        self.assertEqual(self.out["words"]["92:13:4"][:2], ["لaلAخiرaتaوaلUلA", "لaلAخiرaتaوaلءUلA"])
+        self.assertEqual(self.out["words"]["92:13:3"][:2], ["لaنAلaلAخiرaتaوaلUلA", "لaنAلaلءAخiرaتaوaلUلA"])
 
     def test_a_ya_said_only_going_on_is_not_listed_at_an_ayah_end(self):
         # 37:56 لَتُرْدِينِ: Warsh's ya is said only going on into the next ayah; stopping, it reads as Hafs.

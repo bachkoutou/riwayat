@@ -42,6 +42,21 @@ RULES = {
 }
 
 
+def _at_edge(ws: str, hs: str, before: bool, reach: int = 2) -> bool:
+    """Whether a neighbour's Hafs form differs from its Warsh one only at the edge it shares with the judged word (its
+    end when it comes before, its start when after): naql giving the word before a vowel («قَدَ اَفْلَحَ»,
+    «لِيُرَوْا أَعْمَالَهُمْ»). Then the Hafs stretch reads it the Hafs way; a change of its own (the hamza inside
+    «لَلَاخِرَةَ» before «وَالُاولَىٰ») is judged on its own word, and here it stays Warsh's (the user, 2026-12-08)."""
+    if ws == hs:
+        return True
+    if before:
+        n = 0
+        while n < min(len(ws), len(hs)) and ws[n] == hs[n]:
+            n += 1
+        return len(ws) - n <= reach and len(hs) - n <= reach
+    return _at_edge(ws[::-1], hs[::-1], True, reach)
+
+
 def _skeleton(x: str) -> str:
     return "".join(c for c in x if c not in VOWELS)
 
@@ -120,7 +135,8 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh")
         for i in alt:
             span = [k for k in (i - 1, i, i + 1) if 0 <= k < len(w) and w[k]["ref"][1] == w[i]["ref"][1]]
             ws = "".join(w[k]["sounds"] for k in span)
-            hs = "".join(alt.get(k, ctx.get(k, w[k]["sounds"])) for k in span)
+            hs = "".join(w[k]["sounds"] if k != i and not _at_edge(w[k]["sounds"], alt.get(k, ctx.get(k, w[k]["sounds"])), k < i)
+                         else alt.get(k, ctx.get(k, w[k]["sounds"])) for k in span)
             if ws == hs:
                 continue
             _, a, n = w[i]["ref"]
