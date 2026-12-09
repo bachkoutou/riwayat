@@ -33,12 +33,13 @@ if not os.path.isdir(os.path.join(data, "audio")) or len(manifests) > 1:
     # unpacked by Kaggle, in one dataset or several: gathered under one audio/ (links, no copy), zips unpacked once.
     tmp = "/kaggle/temp/data"
     os.makedirs(os.path.join(tmp, "audio"), exist_ok=True)
-    for z in glob.glob(os.path.join(INPUT, "**", "audio-*.zip"), recursive=True):
+    # The MANIFEST dataset's first, here and below: where a reciter is in two datasets (taqlil-data's whole Hafs voices,
+    # the warsh data's sample of them), the newest data's copy is the one kept.
+    newest_first = lambda d: want not in d  # noqa: E731
+    for z in sorted(glob.glob(os.path.join(INPUT, "**", "audio-*.zip"), recursive=True), key=newest_first):
         if not os.path.isdir(os.path.join(tmp, "audio", os.path.basename(z)[len("audio-"):-len(".zip")])):
             zipfile.ZipFile(z).extractall(tmp)
-    # The MANIFEST dataset's folders first: where a reciter is in two datasets (taqlil-data's whole Hafs voices, the
-    # warsh data's sample of them), the newest data's folder is the one linked.
-    for d in sorted(glob.glob(os.path.join(INPUT, "**", "audio-*", "audio", "*"), recursive=True), key=lambda d: want not in d):
+    for d in sorted(glob.glob(os.path.join(INPUT, "**", "audio-*", "audio", "*"), recursive=True), key=newest_first):
         link = os.path.join(tmp, "audio", os.path.basename(d))
         if not os.path.exists(link):
             os.symlink(d, link)
