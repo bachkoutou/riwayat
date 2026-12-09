@@ -5,8 +5,9 @@ ways (shown to the reciter: heard «وَلَا» for «فَلَا»), and the ru
 stretch both ways and turns the word red when the Hafs way was clearly heard (فَلَا يَخَافُ read وَلَا, مَلِكِ read
 مَالِكِ, يُومِنُونَ read يُؤْمِنُونَ).
 
-Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JSON [--mushaf=qaloon] [--side=hafs]
-(--side=hafs: the mirror list for the Hafs mushaf, warsh-forms.json: a Hafs word read the Warsh way.)
+Usage: python3 -I tools/hafs_forms.py WARSH_JSON HAFS_JSON INVENTORY_JSON OUT_JSON [--mushaf=qaloon] [--side=hafs --engine-ref=REF_V3_JSON]
+(--side=hafs: the mirror list for the Hafs mushaf, warsh-forms.json: a Hafs word read the Warsh way, numbered as the
+engine counts words when --engine-ref is given.)
 (Qalun: its text QaloonData_v10.json for WARSH_JSON, and --mushaf=qaloon.)
 
 How: each surah is read ayah by ayah in both texts (the same phonemizer, each text with its own rules); the words are
@@ -99,6 +100,27 @@ def rule_of(ws: str, hs: str, rules: list, next_pair=None) -> str:
     return "farsh"
 
 
+def _engine_numbering(hafs_path, engine_ref) -> dict:
+    """{(s, a): {KFGQPC word: engine word}} for the ayahs the two count otherwise: each KFGQPC word goes to the engine
+    word its last letter falls in (letters as differences.key reads them)."""
+    with open(engine_ref, encoding="utf-8") as f:
+        ref = {(x["s"], x["a"]): x["w"] for x in json.load(f)["ayahs"]}
+    out = {}
+    for k, ay in load_kfgqpc(hafs_path).items():
+        eng = ref.get(k)
+        if not eng or len(eng) == len(ay.words):
+            continue
+        ends, n = [], 0
+        for wd in eng:
+            n += len(key(wd)); ends.append(n)
+        m, n = {}, 0
+        for i, wd in enumerate(ay.words):
+            n += len(key(wd))
+            m[i + 1] = next(j + 1 for j, e in enumerate(ends) if e >= n)
+        out[k] = m
+    return out
+
+
 def surah_words(ayahs, s, mushaf, table):
     """[{ref, text, sounds, first, last}] for each word of the surah, in order."""
     out = []
@@ -113,9 +135,12 @@ def surah_words(ayahs, s, mushaf, table):
     return out
 
 
-def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh", side="warsh") -> dict:
+def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh", side="warsh", engine_ref=None) -> dict:
     """side="hafs": the mirror list, for the Hafs mushaf: keyed by Hafs's numbering, each entry's two stretches and two
-    words swapped (Hafs, what is right there, first; Warsh second), so the app flags a Hafs word read the Warsh way."""
+    words swapped (Hafs, what is right there, first; Warsh second), so the app flags a Hafs word read the Warsh way.
+    engine_ref (Tilawa's ref-v3.json): its words are the engine's; where it counts an ayah's words otherwise than the
+    KFGQPC text (15:7 لَّوْمَا, one word there, two in the engine), the key is the engine's word."""
+    renumber = _engine_numbering(hafs_path, engine_ref) if engine_ref else {}
     with open(inventory_path, encoding="utf-8") as f:
         inv = json.load(f)
     old = inv["extends"]["size"]
@@ -160,6 +185,7 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh",
                 rule = "hamza"
             if side == "hafs":
                 _, ha, hn = href[i]
+                hn = renumber.get((s, ha), {}).get(hn, hn)
                 words[f"{s}:{ha}:{hn}"] = [hs, ws, alt[i], w[i]["sounds"], rule]
             else:
                 words[f"{s}:{a + 1 if s == 1 else a}:{n}"] = [ws, hs, w[i]["sounds"], alt[i], rule]
@@ -171,8 +197,8 @@ def build(warsh_path, hafs_path, inventory_path, *, surahs=None, mushaf="warsh",
     }
 
 
-def main(warsh_path, hafs_path, inventory_path, out_path, mushaf="warsh", side="warsh"):
-    out = build(warsh_path, hafs_path, inventory_path, mushaf=mushaf, side=side)
+def main(warsh_path, hafs_path, inventory_path, out_path, mushaf="warsh", side="warsh", engine_ref=None):
+    out = build(warsh_path, hafs_path, inventory_path, mushaf=mushaf, side=side, engine_ref=engine_ref)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(out['words'])} words read differently in Hafs -> {out_path}")
@@ -180,4 +206,4 @@ def main(warsh_path, hafs_path, inventory_path, out_path, mushaf="warsh", side="
 
 if __name__ == "__main__":
     opts = dict(a[2:].split("=", 1) for a in sys.argv[5:] if a.startswith("--") and "=" in a)
-    main(*sys.argv[1:5], **{k: v for k, v in opts.items() if k in ("mushaf", "side")})
+    main(*sys.argv[1:5], **{k.replace("-", "_"): v for k, v in opts.items() if k in ("mushaf", "side", "engine-ref")})

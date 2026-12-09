@@ -115,8 +115,6 @@ class QalunHafsForms(unittest.TestCase):
         self.assertIn("hamza", rules)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class WarshFormsForHafs(unittest.TestCase):
@@ -127,7 +125,8 @@ class WarshFormsForHafs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.words = build(os.path.join(KFGQPC, "warshData_v10.json"), os.path.join(KFGQPC, "hafsData_v18.json"),
-                          INVENTORY, surahs=[1, 2, 45], side="hafs")["words"]
+                          INVENTORY, surahs=[1, 2, 15, 45], side="hafs",
+                          engine_ref=os.path.join(ROOT, "data", "raw", "tilawa-ref", "ref-v3.json"))["words"]
 
     def test_a_naql_keyed_by_hafs_numbering(self):
         # Hafs 45:18 مِنَ ٱلْأَمْرِ is Warsh's 45:17.
@@ -138,4 +137,13 @@ class WarshFormsForHafs(unittest.TestCase):
 
     def test_a_hamza_said_in_hafs(self):
         # 2:3 يُؤْمِنُونَ (Warsh يُومِنُونَ).
-        self.assertEqual(self.words["2:3:2"][2:], ["يuءمiنUنa", "يuومiنUنa", "ibdal"])
+        self.assertEqual(self.words["2:3:2"][2:], ["يuءمiنUنa", "يUمiنUنa", "ibdal"])
+
+    def test_words_numbered_as_the_engine_counts_them(self):
+        # 15:7: the KFGQPC text writes لَّوْمَا as one word, the engine (ref-v3) as لَّوْ مَا: تَأْتِينَا is its third.
+        self.assertEqual(self.words["15:7:3"][2:4], ["تaءتIنA", "تAتIنA"])
+        self.assertNotIn("15:7:2", self.words)
+
+
+if __name__ == "__main__":
+    unittest.main()
