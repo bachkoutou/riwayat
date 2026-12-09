@@ -8,8 +8,9 @@
 #                                                      session's checkpoint is not attached; run again resumes it
 #   sh train/kaggle/push.sh KAGGLE_USERNAME smoke      a 300-step trial on ~400 clips (its own small dataset and
 #                                                      notebook): checks Kaggle runs it, and measures the speed
-#   sh train/kaggle/push.sh KAGGLE_USERNAME taqlil-data  the taqlil manifest alone (build_dataset.py --taqlil, in
-#                                                      dataset-taqlil): the audio is the warsh and qalun data's
+#   sh train/kaggle/push.sh KAGGLE_USERNAME taqlil-data  the taqlil manifest (build_dataset.py --taqlil, in
+#                                                      dataset-taqlil) and the Hafs voices' audio; the rest is the
+#                                                      warsh and qalun data's
 # The taqlil training (docs/plans/2026-12-08-taqlil.md), from training 3:
 #   NAME=riwayat-taqlil-finetune FROM=riwayat-warsh-finetune EXTRA_DATA=riwayat-qalun-data,riwayat-taqlil-data \
 #   MANIFEST=riwayat-taqlil-data TAQLIL=1 sh train/kaggle/push.sh KAGGLE_USERNAME fresh
@@ -46,6 +47,10 @@ case "$WHAT" in
   taqlil-data)
     D="$STAGE/taqlil-data"; rm -rf "$D"; mkdir -p "$D"
     cp data/work/train/dataset-taqlil/manifest.jsonl "$D/"
+    # The Hafs voices whole (the second taqlil training: each taqlil word's ayah read the Hafs way too, for contrast).
+    for r in hafs_husary hafs_alafasy; do
+      mkdir -p "$D/audio-$r/audio"; (cd data/work/train/dataset-taqlil/audio && find "$r" -type f -print | cpio -pdl --quiet "$ROOT/$D/audio-$r/audio")
+    done
     meta "$D" riwayat-taqlil-data "riwayat-taqlil-data"
     push_dataset "$D" riwayat-taqlil-data ;;
   qalun-data)

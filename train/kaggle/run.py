@@ -36,7 +36,9 @@ if not os.path.isdir(os.path.join(data, "audio")) or len(manifests) > 1:
     for z in glob.glob(os.path.join(INPUT, "**", "audio-*.zip"), recursive=True):
         if not os.path.isdir(os.path.join(tmp, "audio", os.path.basename(z)[len("audio-"):-len(".zip")])):
             zipfile.ZipFile(z).extractall(tmp)
-    for d in glob.glob(os.path.join(INPUT, "**", "audio-*", "audio", "*"), recursive=True):
+    # The MANIFEST dataset's folders first: where a reciter is in two datasets (taqlil-data's whole Hafs voices, the
+    # warsh data's sample of them), the newest data's folder is the one linked.
+    for d in sorted(glob.glob(os.path.join(INPUT, "**", "audio-*", "audio", "*"), recursive=True), key=lambda d: want not in d):
         link = os.path.join(tmp, "audio", os.path.basename(d))
         if not os.path.exists(link):
             os.symlink(d, link)
