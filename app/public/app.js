@@ -748,13 +748,14 @@ async function adminView() {
 
 // ------------------------------------------------------------------------------------------------------ router
 
-// The bottom tab bar (an app's, not a web page's): the home page and the four jobs, the current one lit.
+// The bottom tab bar (an app's, not a web page's): the home page and the five jobs, the current one lit.
 function tabs(page) {
   const bar = $("#tabs");
   bar.hidden = !me.consent || me.consent.version !== me.consentVersion || page === "consent";
   document.body.classList.toggle("with-tabs", !bar.hidden);
+  $("[data-tab=taqlil]", bar).hidden = riw !== "warsh"; // the taqlil list is Warsh's only (taqlil.json)
   bar.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.tab === (page || "home")
-    || (a.dataset.tab === "home" && page === "admin") || (a.dataset.tab === "record" && page === "taqlil")));
+    || (a.dataset.tab === "home" && page === "admin")));
 }
 
 async function route() {
