@@ -3,8 +3,8 @@
 // person before they accept the consent screen. No analytics, and nothing personal is logged.
 
 export const CONSENT_VERSION = "consent-v2";
-const JOBS = new Set(["check", "riwayat", "record", "question"]);
-const KINDS = new Set(["test", "voice"]);
+const JOBS = new Set(["check", "riwayat", "record", "question", "taqlil"]);
+const KINDS = new Set(["test", "voice", "taqlil"]); // taqlil: an ayah read with taqlil or with a plain fath (taqlil.json)
 const AUDIO = { "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/wav": "wav" };
 const MAX_AUDIO = 20 * 1024 * 1024; // ≈ 10 minutes of AAC at 256 kbps
 const MAX_BATCH = 200;

@@ -10,7 +10,7 @@ const VERDICT = { ok: "صحيح", wrong: "خطأ", also: "وجه آخر" };
 // the same word or passage in Qalun is "qaloon/<id>", so the answers never mix. The differences table and the
 // questions (ids of their own) are not prefixed.
 let riw = "warsh";
-const SCOPED = new Set(["check", "record", "voice", "test"]);
+const SCOPED = new Set(["check", "record", "voice", "test", "taqlil"]);
 const key = (job, item) => (riw !== "warsh" && SCOPED.has(job) ? `${riw}/${item}` : item);
 
 // ------------------------------------------------------------------------------------------- server and content
@@ -195,7 +195,7 @@ const guideLink = `<p class="muted"><a href="#/" onclick="localStorage.setItem('
 let me;
 
 async function home() {
-  const [ayahs, diffs, scripts, questions] = await Promise.all(["ayahs", "differences", "scripts", "questions"].map(load));
+  const [ayahs, diffs, scripts, questions, taqlil] = await Promise.all(["ayahs", "differences", "scripts", "questions", "taqlil"].map(load));
   const n = (job, ids) => ids.filter((id) => latest(job, id)).length;
   const soon = `قريبًا: نُعِدّ نطق ${RIWAYAT[riw]}`;
   const jobs = [
@@ -207,6 +207,8 @@ async function home() {
       `${AR(scripts.items.filter((s) => recorded(s.id)).length)} من ${AR(scripts.items.length)}`],
     ["#/questions", "٤. أسئلة", "قرارات لا يتخذها إلا أهل الرواية.",
       `${AR(n("question", questions.items.map((q) => q.id)))} من ${AR(questions.items.length)}`],
+    ...(taqlil ? [["#/taqlil", "٥. تسجيل كلمات التقليل", "آيات قصيرة، تُقرأ مرتين: بالتقليل، ثم بالفتح الخالص.",
+      `${AR(taqlil.items.filter((t) => taqlilDone(t.id)).length)} من ${AR(taqlil.items.length)}`]] : []),
   ];
   view.innerHTML = `<h1>السلام عليكم${me.name ? " " + esc(me.name) : ""}</h1>
     ${riwayahChoice()}
@@ -579,6 +581,54 @@ async function recordView(id) {
   });
 }
 
+// Job 5: taqlil (docs/specs/2026-12-10-taqlil-recordings.md). Each short ayah is recorded twice by the same voice:
+// with taqlil, as the riwayah reads it, and with a plain fath, as Hafs reads it, so the model hears the two side by
+// side. A take is the answer «taqlil» of "<ayah>/taqlil" or "<ayah>/fath"; a new take replaces the old one.
+const TAKES = [["taqlil", "بالتقليل", "اقرؤوا الآية كما تقرؤونها برواية ورش، بتقليل الكلمات المعلّمة."],
+  ["fath", "بالفتح الخالص", "اقرؤوا الآية نفسها، والكلمات المعلّمة وحدها بالفتح الخالص كما يقرؤها حفص، وما سواها برواية ورش."]];
+const taqlilTake = (id, take) => { const v = latest("taqlil", `${id}/${take}`)?.value; return v && v.recording != null ? v : null; };
+const taqlilDone = (id) => TAKES.every(([t]) => taqlilTake(id, t));
+const taqlilText = (it) => it.words.map((w) => w.taqlil ? `<span class="mark">${esc(w.text)}</span>` : esc(w.text)).join(" ")
+  + ` <span class="ayah-no">${AR(it.id.split(":")[1])}</span>`;
+
+async function taqlilList() {
+  const list = await load("taqlil");
+  if (!me.consent.training) {
+    view.innerHTML = `<h1>تسجيل كلمات التقليل</h1><p>التسجيل يحتاج موافقتكم على استعمال التسجيلات لتدريب البرنامج واختباره.</p><p><a href="#/consent">تغيير اختياراتي</a></p>`;
+    return;
+  }
+  view.innerHTML = `<h1>تسجيل كلمات التقليل</h1>
+    <div class="note">البرنامج لا يميّز بعدُ التقليل من الفتح. ليتعلّمه، يحتاج أن يسمع الصوت نفسه يقرأ الكلمة نفسها بالوجهين.
+      في كل آية قصيرة كلمات معلّمة: اقرؤوا الآية مرة <b>بالتقليل</b> كما تقرؤون، ثم مرة <b>بالفتح الخالص</b> في الكلمات المعلّمة وحدها.
+      كل تسجيل آية واحدة، في مكان هادئ، والهاتف على بُعد شبر تقريبًا. ولو سجّلتم بعض الآيات فقط فهو نافع.</div>
+    ${list.items.map((it) => `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/taqlil/${encodeURIComponent(it.id)}">
+      <b>${esc(it.title)}</b> <span class="muted small">${TAKES.map(([t, label]) => `${taqlilTake(it.id, t) ? "✓" : "○"} ${label}`).join(" · ")}</span>
+      <br><span class="mushaf">${taqlilText(it)}</span></a>`).join("")}`;
+}
+
+async function taqlilView(id) {
+  const list = await load("taqlil");
+  const i = list.items.findIndex((x) => x.id === id), it = list.items[i];
+  if (!it) { location.hash = "#/taqlil"; return; }
+  const next = list.items[i + 1];
+  view.innerHTML = `<p><a class="back" href="#/taqlil">القائمة</a></p><h1>${esc(it.title)}</h1>
+    <p class="mushaf">${taqlilText(it)}</p>
+    ${TAKES.map(([t, label, what]) => { const done = taqlilTake(it.id, t); return `<div class="card">
+      <b>${done ? "✓ " : ""}${label}</b><p class="muted">${what}</p>
+      ${done ? `<audio controls preload="none" src="/api/recordings/${encodeURIComponent(done.recording)}"></audio>
+        <p class="muted small">إن سجّلتموها مرة أخرى حلّ التسجيل الجديد محلّ السابق.</p>` : ""}
+      <div id="rec-${t}"></div></div>`; }).join("")}
+    ${next ? `<p><a class="card" style="display:block;text-align:center" href="#/taqlil/${encodeURIComponent(next.id)}">الآية التالية: ${esc(next.title)}</a></p>` : ""}`;
+  for (const [t] of TAKES) {
+    recorder($(`#rec-${t}`), async (blob, dur) => {
+      const rid = await uploadRecording(blob, dur, "taqlil", `${it.id}/${t}`, uid());
+      answer("taqlil", `${it.id}/${t}`, { recording: rid });
+      toast("أُرسل التسجيل");
+      taqlilView(id);
+    });
+  }
+}
+
 // Job 4.
 // Add to the home screen: Android's own prompt when the browser offers it, else the steps for iPhone (Safari) and
 // Android (Chrome). Not shown once the app is opened from its icon.
@@ -704,7 +754,7 @@ function tabs(page) {
   bar.hidden = !me.consent || me.consent.version !== me.consentVersion || page === "consent";
   document.body.classList.toggle("with-tabs", !bar.hidden);
   bar.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.tab === (page || "home")
-    || (a.dataset.tab === "home" && page === "admin")));
+    || (a.dataset.tab === "home" && page === "admin") || (a.dataset.tab === "record" && page === "taqlil")));
 }
 
 async function route() {
@@ -718,6 +768,7 @@ async function route() {
     if (page === "riwayat") return await riwayatView(arg);
     if (page === "record") return arg ? await recordView(arg) : await recordList();
     if (page === "questions") return await questionsView();
+    if (page === "taqlil" && await load("taqlil")) return arg ? await taqlilView(arg) : await taqlilList();
     if (page === "admin") return await adminView();
     if (page === "about") return await aboutView();
     if (page === "settings") return settingsView();

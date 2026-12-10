@@ -206,6 +206,18 @@ describe("recordings", () => {
     assert.equal(count("recordings"), 2);
   });
 
+  test("taqlil takes: an ayah's two readings (with taqlil, plain fath) are kept apart, each replaced by its new take", async () => {
+    await consent();
+    const take = (item, id) => upload(undefined, `kind=taqlil&item=${item}&client_id=${id}&content_version=v1`);
+    assert.equal((await take("20:4/taqlil", "t1")).status, 200);
+    assert.equal((await take("20:4/fath", "t2")).status, 200);
+    assert.equal(count("recordings"), 2);
+    await take("20:4/taqlil", "t3");
+    assert.equal(count("recordings"), 2);
+    const post = await call("/api/answers", { method: "POST", body: { items: [answer("a1", "20:4/taqlil", { recording: 1 }, { job: "taqlil" })] } });
+    assert.equal(post.status, 200);
+  });
+
   test("a new voice note on a word replaces the old one, and the answer no longer points to it", async () => {
     await consent();
     const v1 = await upload(undefined, "kind=voice&item=1:1:1&client_id=v1&content_version=v1");
